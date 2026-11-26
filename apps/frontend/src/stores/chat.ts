@@ -25,6 +25,9 @@ export const useChatStore = defineStore('chat', () => {
 
   let selection = 0;
   let threadSelection = 0;
+  // A draft disappears when its author sends nothing for this long (e.g. they closed the tab).
+  const TYPING_TIMEOUT = 10_000;
+  const typingTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   const listMessages = (scope: Kind, id: string, before?: string) =>
     scope === 'channel' ? api.listChannelMessages(id, before) : api.listDmMessages(id, before);
@@ -32,6 +35,8 @@ export const useChatStore = defineStore('chat', () => {
   async function select(nextKind: Kind, id: string, unread = 0) {
     const request = ++selection;
     closeThread();
+    // the draft shown to the members of the previous conversation is gone
+    api.sendDraft(nextKind, id, '');
     kind.value = nextKind;
     activeId.value = id;
     loading.value = true;
@@ -106,15 +111,36 @@ export const useChatStore = defineStore('chat', () => {
 
   // A message pushed by the server. Returns true when it belongs to the open conversation.
   function receive(message: Message) {
-    if ((message.channelId ?? message.dmId) !== activeId.value || message.parentId) return false;
+    // channel and direct message ids are separate sequences, so compare the kind too
+    const messageKind: Kind = message.channelId ? 'channel' : 'dm';
+    const id = message.channelId ?? message.dmId;
+    if (messageKind !== kind.value || id !== activeId.value || message.parentId) return false;
     if (!messages.value.some((m) => m.id === message.id)) messages.value.push(message);
+    setTyping(kind.value, activeId.value, message.userId, '');
     return true;
   }
 
-  function setTyping(conversationId: string, userId: string, draft: string) {
-    if (conversationId !== activeId.value) return;
-    if (draft) typing.value[userId] = draft;
-    else delete typing.value[userId];
+  function setTyping(
+    conversationKind: Kind,
+    conversationId: string,
+    userId: string,
+    draft: string,
+  ) {
+    if (conversationKind !== kind.value || conversationId !== activeId.value) return;
+    clearTimeout(typingTimers.get(userId));
+    typingTimers.delete(userId);
+    if (draft) {
+      typing.value[userId] = draft;
+      typingTimers.set(
+        userId,
+        setTimeout(() => setTyping(conversationKind, conversationId, userId, ''), TYPING_TIMEOUT),
+      );
+    } else delete typing.value[userId];
+  }
+
+  // The text in the composer of the open conversation changed.
+  function sendDraft(text: string) {
+    api.sendDraft(kind.value, activeId.value, text);
   }
 
   function clearTyping() {
@@ -204,6 +230,7 @@ export const useChatStore = defineStore('chat', () => {
     send,
     receive,
     setTyping,
+    sendDraft,
     clearTyping,
     syncMember,
     invite,

@@ -3,7 +3,7 @@
 
 import { defineConfig } from '#q-app';
 
-export default defineConfig((/* ctx */) => {
+export default defineConfig((ctx) => {
   return {
     // https://v2.quasar.dev/quasar-cli-vite/prefetch-feature
     // preFetch: true,
@@ -11,7 +11,7 @@ export default defineConfig((/* ctx */) => {
     // app boot file (/src/boot)
     // --> boot files are part of "main.js"
     // https://v2.quasar.dev/quasar-cli-vite/boot-files
-    boot: ['theme'],
+    boot: ['axios', 'theme'],
 
     // https://v2.quasar.dev/quasar-cli-vite/quasar-config-file#css
     css: ['app.scss'],
@@ -49,7 +49,11 @@ export default defineConfig((/* ctx */) => {
 
       // publicPath: '/',
       // define: {},
-      // defineEnv: {}
+      defineEnv: {
+        // address of the AdonisJS server, available as import.meta.env.API_URL (Slek Lite part 2);
+        // empty in development = the same machine the page came from (src/boot/axios.ts)
+        API_URL: process.env.API_URL || (ctx.dev ? '' : 'https://api.example.com'),
+      },
       // ignorePublicFolder: true,
       // minify: false,
       // distDir

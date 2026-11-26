@@ -42,6 +42,10 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     if (!channels.value.some((c) => c.id === channel.id)) channels.value.push(channel);
     invites.value = invites.value.filter((invite) => invite.channel.id !== channel.id);
   }
+  // Pushed by the server (services/realtime.ts): a new invitation, or a channel the user lost.
+  function addInvite(invite: ChannelInvite) {
+    if (!invites.value.some((item) => item.id === invite.id)) invites.value.unshift(invite);
+  }
   function removeFromList(channelId: string) {
     channels.value = channels.value.filter((c) => c.id !== channelId);
   }
@@ -91,9 +95,15 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   }
 
   async function toggleFavorite(kind: 'channel' | 'dm', id: string) {
-    const favorite = await api.toggleFavorite(id);
+    const favorite = await api.toggleFavorite(kind, id);
     const item = find(kind, id);
     if (item) item.favorite = favorite;
+  }
+
+  // A direct message pushed by the server in a conversation the list does not have yet; its
+  // unread count starts at 0 because the message that brought it is counted on arrival.
+  function addDm(dm: Dm) {
+    if (!dms.value.some((item) => item.id === dm.id)) dms.value.unshift({ ...dm, unreadCount: 0 });
   }
 
   // Opens (or starts) the direct message with someone and keeps the sidebar list in step.
@@ -126,7 +136,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   function markRead(kind: 'channel' | 'dm', id: string) {
     const item = find(kind, id);
     if (item) item.unreadCount = 0;
-    void api.markRead(id).catch(() => undefined);
+    void api.markRead(kind, id).catch(() => undefined);
   }
 
   function addUnread(kind: 'channel' | 'dm', id: string) {
@@ -149,11 +159,14 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     acceptInvite,
     declineInvite,
     syncMember,
+    addInvite,
+    removeFromList,
     markRead,
     addUnread,
     savedIds,
     toggleFavorite,
     openDirectMessage,
+    addDm,
     isSaved,
     toggleSaved,
     loadSaved,

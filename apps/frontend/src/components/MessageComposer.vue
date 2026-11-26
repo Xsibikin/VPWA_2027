@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import type { QInput } from 'quasar';
 import type { CommandInfo } from '@/services/commands';
 import type { User } from '@/types';
@@ -15,8 +15,10 @@ const props = defineProps<{
   // People offered as the argument of a command, e.g. non-members after "/invite ".
   commandUsers?: Partial<Record<CommandInfo['name'], User[]>>;
 }>();
-const emit = defineEmits<{ send: [text: string] }>();
+const emit = defineEmits<{ send: [text: string]; draft: [text: string] }>();
 const text = ref('');
+// Every change of the text, so others can see what is being typed (use case 11).
+watch(text, (value) => emit('draft', value));
 const input = ref<QInput | null>(null);
 const emojis = ['😊', '🙌', '💚', '🎉', '🚀', '👍', '✨', '☕', '👀', '🔥', '😂', '💡'];
 const MAX_SUGGESTIONS = 8;

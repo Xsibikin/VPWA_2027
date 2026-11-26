@@ -7,7 +7,11 @@
   "scripts": {
     "dev": "pnpm --filter @vpwa/frontend dev",
     "dev:frontend": "pnpm --filter @vpwa/frontend dev",
-    "build:frontend": "pnpm --filter @vpwa/frontend build"
+    "dev:backend": "pnpm --filter @vpwa/backend dev",
+    "build:frontend": "pnpm --filter @vpwa/frontend build",
+    "db:migrate": "pnpm --filter @vpwa/backend exec node ace migration:run",
+    "db:seed": "pnpm --filter @vpwa/backend exec node ace db:seed",
+    "db:fresh": "pnpm --filter @vpwa/backend exec node ace migration:fresh --seed"
   },
   "devEngines": {
     "packageManager": {

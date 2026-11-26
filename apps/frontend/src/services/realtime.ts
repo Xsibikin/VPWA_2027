@@ -1,124 +1,149 @@
-import { channels, unread } from '@/mocks/data';
+import * as socket from '@/services/socket';
 import {
-  channelMembers,
-  dmsOf,
-  insertMessage,
-  isMember,
-  sessionUser,
+  type DmPayload,
+  type InvitePayload,
+  type MessagePayload,
   toDm,
-  unreadKey,
-} from '@/mocks/db';
-import type { Message, User } from '@/types';
+  toInvite,
+  toMessage,
+} from '@/services/payloads';
+import type { ChannelInvite, Dm, Message } from '@/types';
 
-// Mock of the future WebSocket connection. Teammates "type" and send messages on a timer, so
-// typing previews, notifications and the Offline state can be shown without a server.
-// TODO: AdonisJS - replace the simulator with a real socket; keep connect/watch/disconnect
-// and the event shapes so that nothing outside this file has to change.
+// Events pushed by the AdonisJS server over the websocket (apps/backend/app/channels):
+// new messages and drafts in the user's channels ("channels/:id") and things that concern only
+// this user ("users/:id"): an invitation, being removed from a channel, a direct message and
+// the draft of the other person in a direct message.
+export type Kind = 'channel' | 'dm';
+export type RemovalReason = 'left' | 'closed' | 'revoked' | 'banned';
 export type RealtimeEvent =
-  | { type: 'typing'; conversationId: string; userId: string; draft: string }
-  | { type: 'message'; message: Message };
+  | { type: 'typing'; kind: Kind; conversationId: string; userId: string; draft: string }
+  | { type: 'message'; message: Message }
+  | { type: 'dm'; dm: Dm }
+  | { type: 'invited'; invite: ChannelInvite }
+  | { type: 'removed'; channelId: string; name: string; reason: RemovalReason };
 
 type Listener = (event: RealtimeEvent) => void;
-interface Conversation {
-  id: string;
-  scope: Pick<Message, 'channelId' | 'dmId'>;
-  authors: User[];
-}
-
-const lines = [
-  'Does anyone have five minutes for a quick review?',
-  'Just pushed an update — let me know what you think.',
-  'Running a few minutes late to stand-up, please start without me.',
-  'That worked, thank you!',
-  'Sharing the notes from today’s call in a moment.',
-  'Coffee break in ten? ☕',
-  'Nice work on this one 👏',
-  'I’ll take a look right after lunch.',
-];
-let nextLine = 0;
+type Draft = { userId: number; draft: string };
 let listener: Listener | null = null;
-let watched = '';
-let timer: ReturnType<typeof setTimeout> | undefined;
 
-const random = (min: number, max: number) => min + Math.floor(Math.random() * (max - min + 1));
-const pick = <T>(items: T[]): T | undefined => items[random(0, items.length - 1)];
+const emit = (event: RealtimeEvent) => listener?.(event);
+const room = (kind: Kind, id: string) => (kind === 'channel' ? `channels/${id}` : `dms/${id}`);
 
-export function connect(onEvent: Listener) {
+export async function connect(userId: string, onEvent: Listener) {
   disconnect();
   listener = onEvent;
-  plan();
-}
-// Typing previews are only pushed for the conversation the user has open.
-export function watch(conversationId: string) {
-  watched = conversationId;
-}
-export function disconnect() {
-  listener = null;
-  clearTimeout(timer);
+  await socket.channel(`users/${userId}`, (channel) => {
+    channel.listen<InvitePayload>('invited', (invite) =>
+      emit({ type: 'invited', invite: toInvite(invite) }),
+    );
+    channel.listen<{ channelId: number; name: string; reason: RemovalReason }>(
+      'removed',
+      (data) => {
+        void socket.leave(room('channel', String(data.channelId)));
+        emit({
+          type: 'removed',
+          channelId: String(data.channelId),
+          name: data.name,
+          reason: data.reason,
+        });
+      },
+    );
+    // the conversation first, so a direct message from a new conversation has a place in the list
+    channel.listen<{ dm: DmPayload; message: MessagePayload }>('directMessage', (data) => {
+      emit({ type: 'dm', dm: toDm(data.dm) });
+      emit({ type: 'message', message: toMessage(data.message) });
+    });
+    channel.listen<Draft & { dmId: number }>('dmTyping', (data) =>
+      emit({
+        type: 'typing',
+        kind: 'dm',
+        conversationId: String(data.dmId),
+        userId: String(data.userId),
+        draft: data.draft,
+      }),
+    );
+  });
 }
 
-// The server pushes nothing to a user whose state is Offline.
-function emit(event: RealtimeEvent) {
-  if (sessionUser()?.state !== 'Offline') listener?.(structuredClone(event));
+function subscribe(id: string) {
+  return socket.channel(room('channel', id), (channel) => {
+    channel.listen<MessagePayload>('message', (message) =>
+      emit({ type: 'message', message: toMessage(message) }),
+    );
+    channel.listen<Draft>('typing', (data) =>
+      emit({
+        type: 'typing',
+        kind: 'channel',
+        conversationId: id,
+        userId: String(data.userId),
+        draft: data.draft,
+      }),
+    );
+  });
 }
-function conversations(me: User): Conversation[] {
-  const canWrite = (user: User) => user.id !== me.id && user.state !== 'Offline';
-  return [
-    ...channels
-      .filter((channel) => isMember(channel.id, me.id))
-      .map((channel) => ({
-        id: channel.id,
-        scope: { channelId: channel.id },
-        authors: channelMembers(channel.id).filter(canWrite),
-      })),
-    ...dmsOf(me.id).map((row) => ({
-      id: row.id,
-      scope: { dmId: row.id },
-      authors: [toDm(row, me.id).user].filter(canWrite),
-    })),
-  ].filter((conversation) => conversation.authors.length);
+
+// A channel is subscribed with its listeners; a direct message needs none, because what the
+// other person sends arrives over "users/:id".
+const open = (kind: Kind, id: string) =>
+  kind === 'channel' ? subscribe(id) : socket.channel(room('dm', id));
+
+// One subscription per channel the user is a member of, so messages from all of them arrive
+// (unread badges and notifications), not only from the open one.
+export function setChannels(ids: string[]) {
+  const wanted = new Set(ids.map((id) => room('channel', id)));
+  for (const name of socket.subscribedChannels())
+    if (name.startsWith('channels/') && !wanted.has(name)) void socket.leave(name);
+  for (const id of ids) void subscribe(id).catch(() => undefined);
 }
-function plan() {
-  timer = setTimeout(startTyping, random(6000, 12000));
+
+// Sends an event to the conversation's handler on the server and waits for its answer
+// (acknowledgement), e.g. "addMessage" returns the saved message.
+export async function request<T>(kind: Kind, id: string, event: string, data?: unknown) {
+  const channel = await open(kind, id);
+  return channel.sendWithAck<unknown, T>(event, data);
 }
-function startTyping() {
-  const me = sessionUser();
-  if (!listener || !me) return;
-  const options = conversations(me);
-  // Favour the open conversation so that the typing preview is easy to see.
-  const conversation =
-    (Math.random() < 0.6 && options.find((option) => option.id === watched)) || pick(options);
-  const author = conversation && pick(conversation.authors);
-  if (!conversation || !author) return plan();
-  const line = lines[nextLine++ % lines.length] ?? 'Sounds good!';
-  type(conversation, author, Math.random() < 0.3 ? `@${me.nick} ${line}` : line, random(1, 3));
+
+// Use case 11: sends the draft of the message being typed. Keystrokes are throttled to one
+// update per TYPING_INTERVAL; an empty draft ("stopped typing") goes out at once, and moving
+// to another conversation clears the draft in the previous one.
+const TYPING_INTERVAL = 300;
+let typingIn: { kind: Kind; id: string } | null = null;
+let latestDraft = '';
+let typingTimer: ReturnType<typeof setTimeout> | undefined;
+
+function sendTyping(kind: Kind, id: string, draft: string) {
+  open(kind, id)
+    .then((channel) => channel.send('typing', draft))
+    .catch(() => undefined);
 }
-function type(conversation: Conversation, author: User, text: string, length: number) {
-  if (!listener) return;
-  if (conversation.id === watched)
-    emit({
-      type: 'typing',
-      conversationId: conversation.id,
-      userId: author.id,
-      draft: text.slice(0, length),
-    });
-  timer =
-    length < text.length
-      ? setTimeout(() => type(conversation, author, text, length + random(1, 2)), 120)
-      : setTimeout(() => send(conversation, author, text), 700);
+function stopTimer() {
+  clearTimeout(typingTimer);
+  typingTimer = undefined;
 }
-function send(conversation: Conversation, author: User, text: string) {
-  const me = sessionUser();
-  if (!listener || !me) return;
-  // An empty draft tells the client that the author stopped typing.
-  emit({ type: 'typing', conversationId: conversation.id, userId: author.id, draft: '' });
-  // The author may have been kicked, or the channel closed, while they were typing.
-  const { channelId } = conversation.scope;
-  if (!channelId || (isMember(channelId, author.id) && isMember(channelId, me.id))) {
-    const message = insertMessage(author.id, text, conversation.scope);
-    const key = unreadKey(me.id, conversation.id);
-    unread[key] = (unread[key] ?? 0) + 1;
-    emit({ type: 'message', message });
+
+export function typing(kind: Kind, id: string, draft: string) {
+  if (typingIn && (typingIn.kind !== kind || typingIn.id !== id || !draft)) {
+    stopTimer();
+    sendTyping(typingIn.kind, typingIn.id, '');
+    typingIn = null;
   }
-  plan();
+  if (!draft) return;
+  typingIn = { kind, id };
+  latestDraft = draft;
+  typingTimer ??= setTimeout(() => {
+    typingTimer = undefined;
+    if (typingIn) sendTyping(typingIn.kind, typingIn.id, latestDraft);
+  }, TYPING_INTERVAL);
+}
+
+// Typing previews are only shown for the conversation the user has open (chat store).
+export function watch(conversationId: string) {
+  void conversationId;
+}
+
+export function disconnect() {
+  listener = null;
+  stopTimer();
+  typingIn = null;
+  socket.disconnect();
 }

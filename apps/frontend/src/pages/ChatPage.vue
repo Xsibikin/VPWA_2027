@@ -60,7 +60,9 @@ const stateOptions = states.map((value) => ({ value, label: stateLabels[value] }
 const activeChannel = computed(() =>
   chat.kind === 'channel' ? workspace.channels.find((c) => c.id === chat.activeId) : undefined,
 );
-const activeDm = computed(() => workspace.dms.find((d) => d.id === chat.activeId));
+const activeDm = computed(() =>
+  chat.kind === 'dm' ? workspace.dms.find((d) => d.id === chat.activeId) : undefined,
+);
 const currentConversation = computed(() =>
   chat.kind === 'channel' ? activeChannel.value : activeDm.value,
 );
@@ -294,7 +296,7 @@ const commands = useChannelCommands({
     dialog.value = 'members';
   },
 });
-const { permission, enableNotifications } = useRealtime(refresh);
+const { permission, enableNotifications } = useRealtime(refresh, openFirst);
 // Shows the outcome of a command or a channel action as a toast.
 async function report(action: Promise<string>) {
   try {
@@ -1016,6 +1018,7 @@ onMounted(async () => {
                   "
                   :loading="chat.sending || chat.loading || runningCommand"
                   @send="send"
+                  @draft="chat.sendDraft"
                 />
               </div></div
           ></template>

@@ -9,9 +9,18 @@ import { fullName } from '@/utils/user';
 
 const PREVIEW_LENGTH = 80;
 
-// Connects the page to pushed events: incoming messages, typing previews and notifications.
-// `refresh` reloads the channel list and the open conversation after an Offline period.
-export function useRealtime(refresh: () => Promise<void>) {
+const removalMessages: Record<realtime.RemovalReason, string> = {
+  left: 'You left',
+  closed: 'The admin closed',
+  revoked: 'The admin removed you from',
+  banned: 'You were kicked out of',
+};
+
+// Connects the page to events pushed by the server: incoming messages, invitations, removal
+// from a channel, typing previews and notifications.
+// `refresh` reloads the channel list and the open conversation after an Offline period,
+// `openFirst` opens another conversation when the open channel is gone.
+export function useRealtime(refresh: () => Promise<void>, openFirst: () => Promise<void>) {
   const $q = useQuasar();
   const auth = useAuthStore();
   const workspace = useWorkspaceStore();
@@ -44,7 +53,26 @@ export function useRealtime(refresh: () => Promise<void>) {
 
   function onEvent(event: realtime.RealtimeEvent) {
     if (event.type === 'typing') {
-      chat.setTyping(event.conversationId, event.userId, event.draft);
+      chat.setTyping(event.kind, event.conversationId, event.userId, event.draft);
+      return;
+    }
+    if (event.type === 'dm') {
+      workspace.addDm(event.dm);
+      return;
+    }
+    if (event.type === 'invited') {
+      workspace.addInvite(event.invite);
+      $q.notify({
+        message: `@${event.invite.inviter.nick} invited you to #${event.invite.channel.name}.`,
+        icon: 'mail',
+        color: 'primary',
+      });
+      return;
+    }
+    if (event.type === 'removed') {
+      workspace.removeFromList(event.channelId);
+      $q.notify({ message: `${removalMessages[event.reason]} #${event.name}.`, icon: 'logout' });
+      if (chat.kind === 'channel' && chat.activeId === event.channelId) void openFirst();
       return;
     }
     const { message } = event;
@@ -56,11 +84,17 @@ export function useRealtime(refresh: () => Promise<void>) {
   }
 
   onMounted(() => {
-    realtime.connect(onEvent);
+    if (auth.user)
+      realtime.connect(auth.user.id, onEvent).catch((error) => console.error('[socket]', error));
     if (permission.value === 'default') void enableNotifications();
   });
   onUnmounted(realtime.disconnect);
   watch(() => chat.activeId, realtime.watch, { immediate: true });
+  // Listen to every channel of the user, not only to the open one.
+  watch(
+    () => workspace.channels.map((channel) => channel.id),
+    (ids) => realtime.setChannels(ids),
+  );
   // Nothing is delivered while Offline, so catch up as soon as the user is back.
   watch(
     () => auth.user?.state,
