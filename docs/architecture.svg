@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 520" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#34795c"/>
+    </marker>
+    <filter id="cardShadow" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <rect width="1240" height="520" fill="#f8fafc"/>
+  <text x="32" y="40" font-size="20" font-weight="700" fill="#0f172a">Gather — Architektúra aplikácie</text>
+  <text x="32" y="62" font-size="12.5" fill="#475569">Quasar PWA (Vue 3) ↔ HTTP/Axios + WebSocket (@rlanz/socket) ↔ AdonisJS 7 ↔ PostgreSQL</text>
+
+  <!-- Layer 1: Client (Quasar PWA) -->
+  <g transform="translate(32,95)" filter="url(#cardShadow)">
+    <rect width="290" height="370" rx="12" fill="#ffffff" stroke="#34795c" stroke-width="2"/>
+    <rect width="290" height="40" rx="12" fill="#34795c"/>
+    <rect y="28" width="290" height="12" fill="#34795c"/>
+    <text x="16" y="25" font-size="14" font-weight="700" fill="#ffffff">Klient — Quasar v2 PWA</text>
+
+    <rect x="16" y="56" width="258" height="72" rx="8" fill="#f1f5f9" stroke="#cbd5e1"/>
+    <text x="28" y="76" font-size="12.5" font-weight="700" fill="#0f172a">Vue 3 UI (Composition API)</text>
+    <text x="28" y="95" font-size="11" fill="#475569">AuthPage · ChatPage · MessageComposer</text>
+    <text x="28" y="112" font-size="11" fill="#475569">ChatMessage · TypingIndicator · Dialogs</text>
+
+    <rect x="16" y="142" width="258" height="68" rx="8" fill="#f1f5f9" stroke="#cbd5e1"/>
+    <text x="28" y="162" font-size="12.5" font-weight="700" fill="#0f172a">Pinia Stores &amp; Composables</text>
+    <text x="28" y="181" font-size="11" fill="#475569">auth · workspace · chat</text>
+    <text x="28" y="198" font-size="11" fill="#475569">useRealtime · useChannelCommands</text>
+
+    <rect x="16" y="224" width="258" height="62" rx="8" fill="#ecfdf5" stroke="#6ee7b7"/>
+    <text x="28" y="244" font-size="12.5" font-weight="700" fill="#065f46">Komunikačná vrstva</text>
+    <text x="28" y="263" font-size="11" fill="#047857">boot/axios.ts (withCredentials: true)</text>
+    <text x="28" y="278" font-size="11" fill="#047857">services/socket.ts + realtime.ts</text>
+
+    <rect x="16" y="300" width="258" height="54" rx="8" fill="#eff6ff" stroke="#93c5fd"/>
+    <text x="28" y="320" font-size="12" font-weight="700" fill="#1e40af">PWA &amp; Notifikácie</text>
+    <text x="28" y="338" font-size="11" fill="#1d4ed8">Workbox SW · manifest.json · Notification API</text>
+  </g>
+
+  <!-- Arrows Client <-> Server -->
+  <g stroke="#34795c" stroke-width="2" fill="none" marker-end="url(#arr)" marker-start="url(#arr)">
+    <path d="M 326 205 L 446 205"/>
+    <path d="M 326 355 L 446 355"/>
+  </g>
+  <rect x="336" y="164" width="100" height="32" rx="6" fill="#ffffff" stroke="#34795c"/>
+  <text x="386" y="178" text-anchor="middle" font-size="10.5" font-weight="700" fill="#34795c">REST API</text>
+  <text x="386" y="191" text-anchor="middle" font-size="9.5" fill="#475569">Axios + Cookie</text>
+
+  <rect x="336" y="314" width="100" height="32" rx="6" fill="#ffffff" stroke="#34795c"/>
+  <text x="386" y="328" text-anchor="middle" font-size="10.5" font-weight="700" fill="#34795c">WebSocket</text>
+  <text x="386" y="341" text-anchor="middle" font-size="9.5" fill="#475569">/socket + Cookie</text>
+
+  <!-- Layer 2: Backend (AdonisJS 7) -->
+  <g transform="translate(450,95)" filter="url(#cardShadow)">
+    <rect width="450" height="370" rx="12" fill="#ffffff" stroke="#34795c" stroke-width="2"/>
+    <rect width="450" height="40" rx="12" fill="#1e293b"/>
+    <rect y="28" width="450" height="12" fill="#1e293b"/>
+    <text x="16" y="25" font-size="14" font-weight="700" fill="#ffffff">Server — AdonisJS 7 (Node.js + TypeScript)</text>
+
+    <!-- HTTP Controllers -->
+    <rect x="16" y="56" width="204" height="135" rx="8" fill="#f1f5f9" stroke="#cbd5e1"/>
+    <text x="28" y="76" font-size="12.5" font-weight="700" fill="#0f172a">HTTP Kontroléry (/api/v1)</text>
+    <text x="28" y="96" font-size="11" fill="#475569">• NewAccount / Session (auth)</text>
+    <text x="28" y="114" font-size="11" fill="#475569">• ProfileController (status, notif)</text>
+    <text x="28" y="132" font-size="11" fill="#475569">• ChannelsController (CRUD, /kick…)</text>
+    <text x="28" y="150" font-size="11" fill="#475569">• DirectChatsController (DM)</text>
+    <text x="28" y="168" font-size="11" fill="#475569">• InvitesController · UsersController</text>
+
+    <!-- Services & Repositories -->
+    <rect x="234" y="56" width="200" height="135" rx="8" fill="#fefce8" stroke="#fde047"/>
+    <text x="246" y="76" font-size="12.5" font-weight="700" fill="#854d0e">Služby &amp; Repozitáre</text>
+    <text x="246" y="96" font-size="11" fill="#713f12">• channel_service.ts</text>
+    <text x="246" y="114" font-size="11" fill="#713f12">  (pravidlá, ban, 30-dní, notify)</text>
+    <text x="246" y="132" font-size="11" fill="#713f12">• direct_chat_service.ts</text>
+    <text x="246" y="150" font-size="11" fill="#713f12">• message_repository.ts</text>
+    <text x="246" y="168" font-size="11" fill="#713f12">• VineJS validators &amp; payloads</text>
+
+    <!-- Socket Channels -->
+    <rect x="16" y="206" width="418" height="148" rx="8" fill="#ecfdf5" stroke="#6ee7b7"/>
+    <text x="28" y="226" font-size="12.5" font-weight="700" fill="#065f46">WebSocket Kanály (@rlanz/socket)</text>
+    <text x="28" y="248" font-size="11.5" fill="#047857"><tspan font-weight="700">users/:id</tspan> (UserChannel) — osobný kanál: channelMessage, channelTyping,</text>
+    <text x="44" y="264" font-size="11" fill="#047857">directMessage, dmTyping, invited, removed, userState (preskakuje Offline)</text>
+    <text x="28" y="288" font-size="11.5" fill="#047857"><tspan font-weight="700">channels/:id</tspan> (MessageChannel) — RPC: loadMessages, addMessage, typing</text>
+    <text x="28" y="310" font-size="11.5" fill="#047857"><tspan font-weight="700">dms/:id</tspan> (DirectChatChannel) — RPC: loadMessages, addMessage, typing</text>
+    <text x="28" y="336" font-size="10.5" fill="#065f46">Middleware: Session + Adonis Auth pri HTTP upgrade + kontrola členstva</text>
+  </g>
+
+  <!-- Arrow Server <-> DB -->
+  <g stroke="#34795c" stroke-width="2" fill="none" marker-end="url(#arr)" marker-start="url(#arr)">
+    <path d="M 904 280 L 986 280"/>
+  </g>
+  <rect x="912" y="244" width="66" height="26" rx="5" fill="#ffffff" stroke="#34795c"/>
+  <text x="945" y="261" text-anchor="middle" font-size="10" font-weight="700" fill="#34795c">Lucid ORM</text>
+
+  <!-- Layer 3: Database (PostgreSQL) -->
+  <g transform="translate(990,95)" filter="url(#cardShadow)">
+    <rect width="218" height="370" rx="12" fill="#ffffff" stroke="#0284c7" stroke-width="2"/>
+    <rect width="218" height="40" rx="12" fill="#0369a1"/>
+    <rect y="28" width="218" height="12" fill="#0369a1"/>
+    <text x="16" y="25" font-size="14" font-weight="700" fill="#ffffff">PostgreSQL 16</text>
+
+    <g font-size="11.5" fill="#1e293b">
+      <text x="18" y="68" font-weight="700" fill="#0369a1">Používatelia &amp; Kanály</text>
+      <text x="22" y="88">• users</text>
+      <text x="22" y="106">• channels</text>
+      <text x="22" y="124">• channel_users</text>
+      <text x="22" y="142">• invites</text>
+      <text x="22" y="160">• vote_kicks / voters</text>
+
+      <text x="18" y="196" font-weight="700" fill="#0369a1">Súkromné správy</text>
+      <text x="22" y="216">• direct_chats</text>
+      <text x="22" y="234">• direct_chat_members</text>
+
+      <text x="18" y="270" font-weight="700" fill="#0369a1">Správy &amp; Metadáta</text>
+      <text x="22" y="290">• messages (bigserial)</text>
+      <text x="22" y="308">• message_mentions</text>
+      <text x="22" y="326">• reactions</text>
+      <text x="22" y="344">• saved_messages</text>
+    </g>
+  </g>
+</svg>

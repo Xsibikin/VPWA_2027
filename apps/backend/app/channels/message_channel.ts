@@ -4,7 +4,7 @@ import { onMessage } from '@rlanz/socket/decorators'
 import type { AuthenticatedSocket, MiddlewareContext } from '@rlanz/socket/types'
 import type User from '#models/user'
 import MessageRepository from '#repositories/message_repository'
-import { isMember } from '#services/channel_service'
+import { isMember, isUserOffline, notifyChannelMembers } from '#services/channel_service'
 import type { MessagePayload } from '#transformers/payloads'
 
 type ServerEvents = {
@@ -53,19 +53,27 @@ export default class MessageChannel extends BaseChannel<User, ServerEvents> {
     const user = await this.member(socket)
     const text = typeof content === 'string' ? content.trim() : ''
     if (!text) throw new SocketResponseError('Write a message first.')
-    const message = await this.messages.create({ channelId: Number(this.params.id) }, user, text)
-    // to everyone else in the channel; the sender gets it back as the acknowledgement
-    this.broadcastExcept(socket.id, 'message', message)
+    const channelId = Number(this.params.id)
+    const message = await this.messages.create({ channelId }, user, text)
+    // delivered only to active, non-Offline members (use case 9); the sender gets it as the ack
+    await notifyChannelMembers(channelId, 'channelMessage', message, socket.id)
     return message
   }
 
-  // Use case 11: the text being typed goes to the other members of the channel, an empty
+  // Use case 11: the text being typed goes to the other non-Offline members of the channel, an empty
   // draft means the user stopped typing. Slek Lite suggests a client whisper for this; going
   // through the server instead lets it attach the real sender, so nobody can type "as" someone else.
   @onMessage('typing')
   async typing(socket: AuthenticatedSocket<User>, draft: unknown) {
     const user = await this.member(socket)
     const text = typeof draft === 'string' ? draft.slice(0, MAX_DRAFT) : ''
-    this.broadcastExcept(socket.id, 'typing', { userId: user.id, draft: text })
+    if (text && (await isUserOffline(user.id))) return
+    const channelId = Number(this.params.id)
+    await notifyChannelMembers(
+      channelId,
+      'channelTyping',
+      { channelId, userId: user.id, draft: text },
+      socket.id
+    )
   }
 }

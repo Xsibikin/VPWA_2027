@@ -7,12 +7,12 @@ import {
   toInvite,
   toMessage,
 } from '@/services/payloads';
-import type { ChannelInvite, Dm, Message } from '@/types';
+import type { ChannelInvite, Dm, Message, UserState } from '@/types';
 
 // Events pushed by the AdonisJS server over the websocket (apps/backend/app/channels):
-// new messages and drafts in the user's channels ("channels/:id") and things that concern only
-// this user ("users/:id"): an invitation, being removed from a channel, a direct message and
-// the draft of the other person in a direct message.
+// all live push events arrive on the user's personal channel ("users/:id"), which allows the
+// server to skip delivery whenever the user is Offline (use case 9): channel messages & typing,
+// direct messages & typing, invitations, channel removal and live user status changes.
 export type Kind = 'channel' | 'dm';
 export type RemovalReason = 'left' | 'closed' | 'revoked' | 'banned';
 export type RealtimeEvent =
@@ -20,7 +20,8 @@ export type RealtimeEvent =
   | { type: 'message'; message: Message }
   | { type: 'dm'; dm: Dm }
   | { type: 'invited'; invite: ChannelInvite }
-  | { type: 'removed'; channelId: string; name: string; reason: RemovalReason };
+  | { type: 'removed'; channelId: string; name: string; reason: RemovalReason }
+  | { type: 'userState'; userId: string; state: UserState };
 
 type Listener = (event: RealtimeEvent) => void;
 type Draft = { userId: number; draft: string };
@@ -33,6 +34,18 @@ export async function connect(userId: string, onEvent: Listener) {
   disconnect();
   listener = onEvent;
   await socket.channel(`users/${userId}`, (channel) => {
+    channel.listen<MessagePayload>('channelMessage', (message) =>
+      emit({ type: 'message', message: toMessage(message) }),
+    );
+    channel.listen<Draft & { channelId: number }>('channelTyping', (data) =>
+      emit({
+        type: 'typing',
+        kind: 'channel',
+        conversationId: String(data.channelId),
+        userId: String(data.userId),
+        draft: data.draft,
+      }),
+    );
     channel.listen<InvitePayload>('invited', (invite) =>
       emit({ type: 'invited', invite: toInvite(invite) }),
     );
@@ -62,38 +75,21 @@ export async function connect(userId: string, onEvent: Listener) {
         draft: data.draft,
       }),
     );
-  });
-}
-
-function subscribe(id: string) {
-  return socket.channel(room('channel', id), (channel) => {
-    channel.listen<MessagePayload>('message', (message) =>
-      emit({ type: 'message', message: toMessage(message) }),
-    );
-    channel.listen<Draft>('typing', (data) =>
-      emit({
-        type: 'typing',
-        kind: 'channel',
-        conversationId: id,
-        userId: String(data.userId),
-        draft: data.draft,
-      }),
+    channel.listen<{ userId: number; state: UserState }>('userState', (data) =>
+      emit({ type: 'userState', userId: String(data.userId), state: data.state }),
     );
   });
 }
 
-// A channel is subscribed with its listeners; a direct message needs none, because what the
-// other person sends arrives over "users/:id".
-const open = (kind: Kind, id: string) =>
-  kind === 'channel' ? subscribe(id) : socket.channel(room('dm', id));
+// Channel and DM rooms are opened on demand for RPCs (loadMessages, addMessage, typing);
+// live push events are delivered over "users/:id" so Offline users receive nothing.
+const open = (kind: Kind, id: string) => socket.channel(room(kind, id));
 
-// One subscription per channel the user is a member of, so messages from all of them arrive
-// (unread badges and notifications), not only from the open one.
+// Keeps subscribed channel rooms in sync with current memberships (leaves channels the user left).
 export function setChannels(ids: string[]) {
   const wanted = new Set(ids.map((id) => room('channel', id)));
   for (const name of socket.subscribedChannels())
     if (name.startsWith('channels/') && !wanted.has(name)) void socket.leave(name);
-  for (const id of ids) void subscribe(id).catch(() => undefined);
 }
 
 // Sends an event to the conversation's handler on the server and waits for its answer

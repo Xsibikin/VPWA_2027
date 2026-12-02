@@ -39,9 +39,19 @@ Windows may ask to allow Node.js through the firewall. Demo accounts: `demo@slac
 all with the password `demo1234` (see `apps/backend/database/seeders/demo_seeder.ts`). To chat as two
 users, use a normal and a private browser window.
 
+## PWA production build
+
+Build the installable PWA (`apps/frontend/dist/pwa`):
+
+```sh
+API_URL=http://localhost:3333 pnpm build:pwa
+```
+
+For production backend deployments (`NODE_ENV=production`), set `CORS_ORIGIN` in `apps/backend/.env` to a comma-separated list of allowed client origins (defaults to `http://localhost:9000,http://127.0.0.1:9000,http://localhost:4173`).
+
 ## Structure
 
-- `apps/frontend` – Quasar SPA (Vue 3, TypeScript, Pinia)
+- `apps/frontend` – Quasar PWA (Vue 3, TypeScript, Pinia, Workbox)
 - `apps/backend` – AdonisJS 7 API (Lucid + PostgreSQL, session auth, websockets via `@rlanz/socket`)
 - `packages/shared` – types shared by both
-- `docs` – data model and notes
+- `docs` – project documentation (`DOKUMENTACIA.md`), physical ERD, architecture diagram, and screenshots
