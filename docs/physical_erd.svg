@@ -1,0 +1,229 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 860" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#64748b"/>
+    </marker>
+    <filter id="shadow" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <rect width="1320" height="860" fill="#f8fafc"/>
+  <text x="28" y="36" font-size="20" font-weight="700" fill="#0f172a">Gather — Fyzický dátový model (PostgreSQL, 12 tabuliek)</text>
+  <text x="28" y="56" font-size="12" fill="#475569">PK = Primary Key · FK = Foreign Key · UQ = Unique · CHECK: messages_one_conversation ((channel_id IS NULL) &lt;&gt; (direct_chat_id IS NULL))</text>
+
+  <!-- Relations (drawn behind tables) -->
+  <g stroke="#64748b" stroke-width="1.5" fill="none" marker-end="url(#arrow)">
+    <!-- channels.owner_id -> users.id -->
+    <path d="M 430 140 L 290 140"/>
+    <!-- channel_users -> users, channels -->
+    <path d="M 430 345 L 290 250"/>
+    <path d="M 555 320 L 555 280"/>
+    <!-- invites -> channels, users -->
+    <path d="M 730 160 L 680 160"/>
+    <path d="M 730 120 L 290 120" stroke-dasharray="5,3"/>
+    <!-- vote_kicks -> channels, users -->
+    <path d="M 730 365 L 680 250"/>
+    <!-- vote_kick_voters -> vote_kicks, users -->
+    <path d="M 1030 365 L 980 365"/>
+    <!-- direct_chat_members -> direct_chats, users -->
+    <path d="M 290 650 L 350 650"/>
+    <path d="M 165 590 L 165 360"/>
+    <!-- messages -> channels, direct_chats, users, self -->
+    <path d="M 650 560 L 620 280"/>
+    <path d="M 610 650 L 580 650"/>
+    <path d="M 610 610 L 290 310" stroke-dasharray="5,3"/>
+    <!-- message_mentions -> messages, users -->
+    <path d="M 970 545 L 900 570"/>
+    <!-- reactions -> messages, users -->
+    <path d="M 970 670 L 900 650"/>
+    <!-- saved_messages -> messages, users -->
+    <path d="M 970 780 L 900 720"/>
+  </g>
+
+  <!-- Helper macro style: each table is a card -->
+  <!-- 1. users -->
+  <g transform="translate(30,80)" filter="url(#shadow)">
+    <rect width="260" height="280" rx="8" fill="#ffffff" stroke="#34795c" stroke-width="2"/>
+    <rect width="260" height="32" rx="8" fill="#34795c"/>
+    <rect y="22" width="260" height="10" fill="#34795c"/>
+    <text x="12" y="21" font-size="13" font-weight="700" fill="#ffffff">users</text>
+    <g font-size="11.5" fill="#1e293b">
+      <text x="12" y="52"><tspan font-weight="700" fill="#34795c">PK</tspan> id : serial</text>
+      <text x="12" y="72">name : varchar(255)</text>
+      <text x="12" y="92">last_name : varchar(255)</text>
+      <text x="12" y="112"><tspan font-weight="700" fill="#0284c7">UQ</tspan> nick : varchar(32)</text>
+      <text x="12" y="132"><tspan font-weight="700" fill="#0284c7">UQ</tspan> email : varchar(254)</text>
+      <text x="12" y="152">password : varchar(255)</text>
+      <text x="12" y="172">state : enum('Online','DND','Offline')</text>
+      <text x="12" y="192">mention_only_notif : boolean</text>
+      <text x="12" y="212" fill="#64748b">created_at : timestamptz</text>
+      <text x="12" y="232" fill="#64748b">updated_at : timestamptz (null)</text>
+    </g>
+  </g>
+
+  <!-- 2. channels -->
+  <g transform="translate(430,80)" filter="url(#shadow)">
+    <rect width="250" height="200" rx="8" fill="#ffffff" stroke="#34795c" stroke-width="2"/>
+    <rect width="250" height="32" rx="8" fill="#34795c"/>
+    <rect y="22" width="250" height="10" fill="#34795c"/>
+    <text x="12" y="21" font-size="13" font-weight="700" fill="#ffffff">channels</text>
+    <g font-size="11.5" fill="#1e293b">
+      <text x="12" y="52"><tspan font-weight="700" fill="#34795c">PK</tspan> id : serial</text>
+      <text x="12" y="72"><tspan font-weight="700" fill="#d97706">FK</tspan> owner_id → users.id</text>
+      <text x="12" y="92"><tspan font-weight="700" fill="#0284c7">UQ</tspan> name : varchar(80)</text>
+      <text x="12" y="112">type : enum('public','private')</text>
+      <text x="12" y="132">topic : varchar(255)</text>
+      <text x="12" y="152">last_activity_at : timestamptz</text>
+      <text x="12" y="172" fill="#64748b">created_at / updated_at</text>
+    </g>
+  </g>
+
+  <!-- 3. channel_users -->
+  <g transform="translate(430,320)" filter="url(#shadow)">
+    <rect width="250" height="190" rx="8" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+    <rect width="250" height="30" rx="8" fill="#334155"/>
+    <rect y="20" width="250" height="10" fill="#334155"/>
+    <text x="12" y="20" font-size="12.5" font-weight="700" fill="#ffffff">channel_users</text>
+    <g font-size="11.5" fill="#1e293b">
+      <text x="12" y="50"><tspan font-weight="700" fill="#34795c">PK</tspan> id : serial</text>
+      <text x="12" y="70"><tspan font-weight="700" fill="#d97706">FK</tspan> user_id → users.id</text>
+      <text x="12" y="90"><tspan font-weight="700" fill="#d97706">FK</tspan> channel_id → channels.id</text>
+      <text x="12" y="110">banned : boolean (default false)</text>
+      <text x="12" y="130">favorite : boolean (default false)</text>
+      <text x="12" y="150">last_read_at : timestamptz (null)</text>
+      <text x="12" y="170" fill="#0284c7" font-size="10.5">UQ(user_id, channel_id)</text>
+    </g>
+  </g>
+
+  <!-- 4. invites -->
+  <g transform="translate(730,80)" filter="url(#shadow)">
+    <rect width="250" height="185" rx="8" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+    <rect width="250" height="30" rx="8" fill="#334155"/>
+    <rect y="20" width="250" height="10" fill="#334155"/>
+    <text x="12" y="20" font-size="12.5" font-weight="700" fill="#ffffff">invites</text>
+    <g font-size="11.5" fill="#1e293b">
+      <text x="12" y="50"><tspan font-weight="700" fill="#34795c">PK</tspan> id : serial</text>
+      <text x="12" y="70"><tspan font-weight="700" fill="#d97706">FK</tspan> channel_id → channels.id</text>
+      <text x="12" y="90"><tspan font-weight="700" fill="#d97706">FK</tspan> inviter_id → users.id</text>
+      <text x="12" y="110"><tspan font-weight="700" fill="#d97706">FK</tspan> invitee_id → users.id</text>
+      <text x="12" y="130">status : enum('pending','accepted','rejected')</text>
+      <text x="12" y="155" fill="#64748b">created_at / updated_at</text>
+    </g>
+  </g>
+
+  <!-- 5. vote_kicks -->
+  <g transform="translate(730,310)" filter="url(#shadow)">
+    <rect width="250" height="135" rx="8" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+    <rect width="250" height="30" rx="8" fill="#334155"/>
+    <rect y="20" width="250" height="10" fill="#334155"/>
+    <text x="12" y="20" font-size="12.5" font-weight="700" fill="#ffffff">vote_kicks</text>
+    <g font-size="11.5" fill="#1e293b">
+      <text x="12" y="50"><tspan font-weight="700" fill="#34795c">PK</tspan> id : serial</text>
+      <text x="12" y="70"><tspan font-weight="700" fill="#d97706">FK</tspan> channel_id → channels.id</text>
+      <text x="12" y="90"><tspan font-weight="700" fill="#d97706">FK</tspan> target_id → users.id</text>
+      <text x="12" y="114" fill="#0284c7" font-size="10.5">UQ(channel_id, target_id)</text>
+    </g>
+  </g>
+
+  <!-- 6. vote_kick_voters -->
+  <g transform="translate(1030,310)" filter="url(#shadow)">
+    <rect width="260" height="135" rx="8" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+    <rect width="260" height="30" rx="8" fill="#334155"/>
+    <rect y="20" width="260" height="10" fill="#334155"/>
+    <text x="12" y="20" font-size="12.5" font-weight="700" fill="#ffffff">vote_kick_voters</text>
+    <g font-size="11.5" fill="#1e293b">
+      <text x="12" y="50"><tspan font-weight="700" fill="#34795c">PK</tspan> id : serial</text>
+      <text x="12" y="70"><tspan font-weight="700" fill="#d97706">FK</tspan> vote_kick_id → vote_kicks.id</text>
+      <text x="12" y="90"><tspan font-weight="700" fill="#d97706">FK</tspan> user_id → users.id</text>
+      <text x="12" y="114" fill="#0284c7" font-size="10.5">UQ(vote_kick_id, user_id)</text>
+    </g>
+  </g>
+
+  <!-- 7. direct_chat_members -->
+  <g transform="translate(30,590)" filter="url(#shadow)">
+    <rect width="260" height="175" rx="8" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+    <rect width="260" height="30" rx="8" fill="#334155"/>
+    <rect y="20" width="260" height="10" fill="#334155"/>
+    <text x="12" y="20" font-size="12.5" font-weight="700" fill="#ffffff">direct_chat_members</text>
+    <g font-size="11.5" fill="#1e293b">
+      <text x="12" y="50"><tspan font-weight="700" fill="#34795c">PK</tspan> id : serial</text>
+      <text x="12" y="70"><tspan font-weight="700" fill="#d97706">FK</tspan> direct_chat_id → direct_chats.id</text>
+      <text x="12" y="90"><tspan font-weight="700" fill="#d97706">FK</tspan> user_id → users.id</text>
+      <text x="12" y="110">favorite : boolean (default false)</text>
+      <text x="12" y="130">last_read_at : timestamptz (null)</text>
+      <text x="12" y="154" fill="#0284c7" font-size="10.5">UQ(direct_chat_id, user_id)</text>
+    </g>
+  </g>
+
+  <!-- 8. direct_chats -->
+  <g transform="translate(350,605)" filter="url(#shadow)">
+    <rect width="230" height="110" rx="8" fill="#ffffff" stroke="#34795c" stroke-width="2"/>
+    <rect width="230" height="30" rx="8" fill="#34795c"/>
+    <rect y="20" width="230" height="10" fill="#34795c"/>
+    <text x="12" y="20" font-size="12.5" font-weight="700" fill="#ffffff">direct_chats</text>
+    <g font-size="11.5" fill="#1e293b">
+      <text x="12" y="52"><tspan font-weight="700" fill="#34795c">PK</tspan> id : serial</text>
+      <text x="12" y="72" fill="#64748b">created_at : timestamptz</text>
+      <text x="12" y="92" fill="#64748b">updated_at : timestamptz (null)</text>
+    </g>
+  </g>
+
+  <!-- 9. messages -->
+  <g transform="translate(610,550)" filter="url(#shadow)">
+    <rect width="290" height="255" rx="8" fill="#ffffff" stroke="#34795c" stroke-width="2"/>
+    <rect width="290" height="32" rx="8" fill="#34795c"/>
+    <rect y="22" width="290" height="10" fill="#34795c"/>
+    <text x="12" y="21" font-size="13" font-weight="700" fill="#ffffff">messages</text>
+    <g font-size="11.5" fill="#1e293b">
+      <text x="12" y="52"><tspan font-weight="700" fill="#34795c">PK</tspan> id : bigserial</text>
+      <text x="12" y="72"><tspan font-weight="700" fill="#d97706">FK</tspan> channel_id → channels.id (null)</text>
+      <text x="12" y="92"><tspan font-weight="700" fill="#d97706">FK</tspan> direct_chat_id → direct_chats.id (null)</text>
+      <text x="12" y="112"><tspan font-weight="700" fill="#d97706">FK</tspan> sender_id → users.id</text>
+      <text x="12" y="132"><tspan font-weight="700" fill="#d97706">FK</tspan> parent_id → messages.id (null)</text>
+      <text x="12" y="152">content : text</text>
+      <text x="12" y="172">edited_at : timestamptz (null)</text>
+      <text x="12" y="192" fill="#64748b">created_at / updated_at</text>
+      <text x="12" y="215" fill="#0284c7" font-size="10.5">IDX(channel_id, id)</text>
+      <text x="12" y="235" fill="#b91c1c" font-size="10.5">CHECK ((channel_id IS NULL) &lt;&gt; (direct_chat_id IS NULL))</text>
+    </g>
+  </g>
+
+  <!-- 10. message_mentions -->
+  <g transform="translate(970,490)" filter="url(#shadow)">
+    <rect width="320" height="110" rx="8" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+    <rect width="320" height="28" rx="8" fill="#334155"/>
+    <rect y="18" width="320" height="10" fill="#334155"/>
+    <text x="12" y="19" font-size="12" font-weight="700" fill="#ffffff">message_mentions</text>
+    <g font-size="11.5" fill="#1e293b">
+      <text x="12" y="48"><tspan font-weight="700" fill="#34795c">PK</tspan> id : serial</text>
+      <text x="12" y="68"><tspan font-weight="700" fill="#d97706">FK</tspan> message_id → messages.id  |  <tspan font-weight="700" fill="#d97706">FK</tspan> mentioned_id → users.id</text>
+      <text x="12" y="90" fill="#0284c7" font-size="10.5">UQ(message_id, mentioned_id)</text>
+    </g>
+  </g>
+
+  <!-- 11. reactions -->
+  <g transform="translate(970,618)" filter="url(#shadow)">
+    <rect width="320" height="112" rx="8" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+    <rect width="320" height="28" rx="8" fill="#334155"/>
+    <rect y="18" width="320" height="10" fill="#334155"/>
+    <text x="12" y="19" font-size="12" font-weight="700" fill="#ffffff">reactions</text>
+    <g font-size="11.5" fill="#1e293b">
+      <text x="12" y="48"><tspan font-weight="700" fill="#34795c">PK</tspan> id : serial  |  emoji : varchar(16)</text>
+      <text x="12" y="68"><tspan font-weight="700" fill="#d97706">FK</tspan> message_id → messages.id  |  <tspan font-weight="700" fill="#d97706">FK</tspan> user_id → users.id</text>
+      <text x="12" y="90" fill="#0284c7" font-size="10.5">UQ(message_id, user_id, emoji)</text>
+    </g>
+  </g>
+
+  <!-- 12. saved_messages -->
+  <g transform="translate(970,745)" filter="url(#shadow)">
+    <rect width="320" height="95" rx="8" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+    <rect width="320" height="28" rx="8" fill="#334155"/>
+    <rect y="18" width="320" height="10" fill="#334155"/>
+    <text x="12" y="19" font-size="12" font-weight="700" fill="#ffffff">saved_messages</text>
+    <g font-size="11.5" fill="#1e293b">
+      <text x="12" y="48"><tspan font-weight="700" fill="#34795c">PK</tspan> id : serial  |  <tspan font-weight="700" fill="#d97706">FK</tspan> user_id → users.id  |  <tspan font-weight="700" fill="#d97706">FK</tspan> message_id → messages.id</text>
+      <text x="12" y="72" fill="#0284c7" font-size="10.5">UQ(user_id, message_id)</text>
+    </g>
+  </g>
+</svg>

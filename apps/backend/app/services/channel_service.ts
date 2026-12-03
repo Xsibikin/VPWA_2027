@@ -27,19 +27,69 @@ const INACTIVITY_DAYS = 30
 export type UserEvents = {
   invited: InvitePayload
   removed: { channelId: number; name: string; reason: 'left' | 'closed' | 'revoked' | 'banned' }
+  // a channel message or typing preview delivered to active, non-Offline members
+  channelMessage: MessagePayload
+  channelTyping: { channelId: number; userId: number; draft: string }
   // a direct message for this user; `dm` lets the client add a conversation it does not know yet
   directMessage: { dm: DmPayload; message: MessagePayload }
   // the other person in a direct message is typing ('' = stopped)
   dmTyping: { dmId: number; userId: number; draft: string }
+  // live presence update (Online / DND / Offline, use case 9)
+  userState: { userId: number; state: 'Online' | 'DND' | 'Offline' }
 }
 
 const fail = (message: string, status = 403) => new Exception(message, { status })
 
-export const notifyUser = <K extends keyof UserEvents>(
+export async function isUserOffline(userId: number) {
+  const user = await User.query().where('id', userId).select('state').first()
+  return !user || user.state === 'Offline'
+}
+
+// Delivers a personal event unless the recipient is Offline (use case 9).
+export async function notifyUser<K extends keyof UserEvents>(
   userId: number,
   event: K,
-  data: UserEvents[K]
-) => socket.to(`users/${userId}`).emit(event, data)
+  data: UserEvents[K],
+  exceptSocketId?: string
+) {
+  if (await isUserOffline(userId)) return
+  const target = socket.to(`users/${userId}`)
+  if (exceptSocketId) target.except(exceptSocketId).emit(event, data)
+  else target.emit(event, data)
+}
+
+// Delivers a channel event only to active (not banned), non-Offline members (use case 9).
+export async function notifyChannelMembers<K extends keyof UserEvents>(
+  channelId: number,
+  event: K,
+  data: UserEvents[K],
+  exceptSocketId?: string
+) {
+  const rows = await db
+    .from('channel_users')
+    .join('users', 'users.id', 'channel_users.user_id')
+    .where('channel_users.channel_id', channelId)
+    .where('channel_users.banned', false)
+    .whereNot('users.state', 'Offline')
+    .select('users.id')
+  for (const row of rows) {
+    const target = socket.to(`users/${row.id}`)
+    if (exceptSocketId) target.except(exceptSocketId).emit(event, data)
+    else target.emit(event, data)
+  }
+}
+
+// Broadcasts a user's presence state change to every non-Offline user so status dots update live.
+export async function broadcastUserState(user: User) {
+  const recipients = await User.query().whereNot('state', 'Offline').select('id')
+  const payload = {
+    userId: user.id,
+    state: user.state as 'Online' | 'DND' | 'Offline',
+  }
+  for (const recipient of recipients) {
+    socket.to(`users/${recipient.id}`).emit('userState', payload)
+  }
+}
 
 export const normalizeName = (name: string) =>
   name
@@ -175,7 +225,7 @@ export async function closeChannel(user: User, channelId: number) {
   await channel.delete()
   for (const member of members)
     if (member.userId !== user.id)
-      notifyUser(member.userId, 'removed', {
+      await notifyUser(member.userId, 'removed', {
         channelId: channel.id,
         name: channel.name,
         reason: 'closed',
@@ -225,7 +275,7 @@ export async function inviteUser(user: User, channelId: number, nick: string) {
     inviteeId: target.id,
     status: 'pending',
   })
-  notifyUser(target.id, 'invited', {
+  await notifyUser(target.id, 'invited', {
     id: invite.id,
     channel: await channelPayload(channel, target.id),
     inviter: toUserPayload(user),
@@ -253,7 +303,11 @@ export async function revokeUser(user: User, channelId: number, nick: string) {
     await invite.save()
   }
   await ChannelUser.query().where('channel_id', channel.id).where('user_id', target.id).delete()
-  notifyUser(target.id, 'removed', { channelId: channel.id, name: channel.name, reason: 'revoked' })
+  await notifyUser(target.id, 'removed', {
+    channelId: channel.id,
+    name: channel.name,
+    reason: 'revoked',
+  })
   return target
 }
 
@@ -263,7 +317,11 @@ async function ban(channel: Channel, targetId: number) {
     .where('user_id', targetId)
     .update({ banned: true })
   await VoteKick.query().where('channel_id', channel.id).where('target_id', targetId).delete()
-  notifyUser(targetId, 'removed', { channelId: channel.id, name: channel.name, reason: 'banned' })
+  await notifyUser(targetId, 'removed', {
+    channelId: channel.id,
+    name: channel.name,
+    reason: 'banned',
+  })
 }
 
 // /kick nickName: the admin bans at once; in a public channel members vote and the third vote bans.

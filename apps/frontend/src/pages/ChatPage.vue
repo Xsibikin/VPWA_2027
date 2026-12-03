@@ -364,6 +364,7 @@ async function send(text: string, thread = false) {
   }
   try {
     await chat.send(text, thread);
+    if (!thread) workspace.bumpConversation(chat.kind, chat.activeId);
     (thread ? replyComposer.value : composer.value)?.clear();
     $q.notify({
       message: thread ? 'Reply sent.' : 'Message sent.',

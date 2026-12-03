@@ -4,7 +4,7 @@ import { onMessage } from '@rlanz/socket/decorators'
 import type { AuthenticatedSocket, MiddlewareContext } from '@rlanz/socket/types'
 import type User from '#models/user'
 import MessageRepository from '#repositories/message_repository'
-import { notifyUser } from '#services/channel_service'
+import { isUserOffline, notifyUser } from '#services/channel_service'
 import { dmPayload, isDmMember, memberDirectChat, partnerOf } from '#services/direct_chat_service'
 
 const MAX_DRAFT = 4000
@@ -47,7 +47,16 @@ export default class DirectChatChannel extends BaseChannel<User> {
     const message = await this.messages.create({ directChatId: chat.id }, user, text)
     await chat.refresh()
     const partner = await partnerOf(chat.id, user.id)
-    notifyUser(partner.id, 'directMessage', { dm: await dmPayload(chat, partner.id), message })
+    await notifyUser(partner.id, 'directMessage', {
+      dm: await dmPayload(chat, partner.id),
+      message,
+    })
+    await notifyUser(
+      user.id,
+      'directMessage',
+      { dm: await dmPayload(chat, user.id), message },
+      socket.id
+    )
     return message
   }
 
@@ -56,8 +65,9 @@ export default class DirectChatChannel extends BaseChannel<User> {
   async typing(socket: AuthenticatedSocket<User>, draft: unknown) {
     const user = socket.getUserOrFail()
     await memberDirectChat(this.chatId, user)
-    const partner = await partnerOf(this.chatId, user.id)
     const text = typeof draft === 'string' ? draft.slice(0, MAX_DRAFT) : ''
-    notifyUser(partner.id, 'dmTyping', { dmId: this.chatId, userId: user.id, draft: text })
+    if (text && (await isUserOffline(user.id))) return
+    const partner = await partnerOf(this.chatId, user.id)
+    await notifyUser(partner.id, 'dmTyping', { dmId: this.chatId, userId: user.id, draft: text })
   }
 }

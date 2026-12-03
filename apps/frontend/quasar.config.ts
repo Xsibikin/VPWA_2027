@@ -51,8 +51,8 @@ export default defineConfig((ctx) => {
       // define: {},
       defineEnv: {
         // address of the AdonisJS server, available as import.meta.env.API_URL (Slek Lite part 2);
-        // empty in development = the same machine the page came from (src/boot/axios.ts)
-        API_URL: process.env.API_URL || (ctx.dev ? '' : 'https://api.example.com'),
+        // set API_URL at build time for a separate API host, or leave empty to target :3333 on the same host
+        API_URL: process.env.API_URL || '',
       },
       // ignorePublicFolder: true,
       // minify: false,
@@ -183,7 +183,11 @@ export default defineConfig((ctx) => {
       // useCredentialsForManifestTag: true,
       // injectPWAMetaTags: false,
       // extendPWACustomSWConf (rolldownConf) {},
-      // extendPWAGenerateSWOptions (cfg) {},
+      extendPWAGenerateSWOptions(cfg) {
+        cfg.skipWaiting = true;
+        cfg.clientsClaim = true;
+        cfg.navigateFallbackDenylist = [/^\/api/, /^\/socket/];
+      },
       // extendPWAInjectManifestOptions (cfg) {},
       // extendPWASwTsConfig (tsConfig) {}
     },

@@ -1,6 +1,14 @@
 import app from '@adonisjs/core/services/app'
 import { authenticateWithAdonisAuth, defineConfig } from '@rlanz/socket'
 import type User from '#models/user'
+import env from '#start/env'
+
+const allowedOrigins = (
+  env.get('CORS_ORIGIN') ?? 'http://localhost:9000,http://127.0.0.1:9000,http://localhost:4173'
+)
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean)
 
 // Taken from Slek Lite part 1 (doc. Kuric, github.com/kurice/vpwa27, prednasky/slek/part1).
 const socketConfig = defineConfig({
@@ -12,9 +20,9 @@ const socketConfig = defineConfig({
 
     /**
      * The Quasar client runs on another port, so allow it in development
-     * (mirrors config/cors.ts).
+     * and allow configured client origins in production (mirrors config/cors.ts).
      */
-    origin: app.inDev ? true : [],
+    origin: app.inDev ? true : allowedOrigins,
 
     /**
      * The browser sends the session cookie with the upgrade request,

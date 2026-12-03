@@ -36,13 +36,19 @@ export function useRealtime(refresh: () => Promise<void>, openFirst: () => Promi
 
   function notify(message: Message) {
     const me = auth.user;
-    // Only while the app is not visible, never in DND, and optionally only for mentions.
-    if (!me || $q.appVisible || me.state === 'DND') return;
+    // Only while the app is not visible, only when Online (never DND or Offline),
+    // never for own messages, and optionally only for mentions.
+    if (!me || $q.appVisible || me.state !== 'Online') return;
+    if (message.userId === me.id) return;
     if (me.mentionOnlyNotif && !message.mentions.includes(me.id)) return;
-    if (permission.value !== 'granted') return;
+    const currentPermission = 'Notification' in window ? Notification.permission : 'unsupported';
+    permission.value = currentPermission;
+    if (currentPermission !== 'granted') return;
     const author = workspace.members.find((user) => user.id === message.userId);
-    const channel = workspace.channels.find((c) => c.id === message.channelId);
-    const title = `${author ? fullName(author) : 'New message'}${channel ? ` in #${channel.name}` : ''}`;
+    const channel = message.channelId
+      ? workspace.channels.find((c) => c.id === message.channelId)
+      : undefined;
+    const title = `${author ? fullName(author) : 'New message'}${channel ? ` in #${channel.name}` : ' (Direct message)'}`;
     const body =
       message.text.length > PREVIEW_LENGTH
         ? `${message.text.slice(0, PREVIEW_LENGTH)}…`
@@ -54,6 +60,12 @@ export function useRealtime(refresh: () => Promise<void>, openFirst: () => Promi
   function onEvent(event: realtime.RealtimeEvent) {
     if (event.type === 'typing') {
       chat.setTyping(event.kind, event.conversationId, event.userId, event.draft);
+      return;
+    }
+    if (event.type === 'userState') {
+      workspace.updateMemberState(event.userId, event.state);
+      chat.updateMemberState(event.userId, event.state);
+      if (auth.user && auth.user.id === event.userId) auth.user.state = event.state;
       return;
     }
     if (event.type === 'dm') {
@@ -78,6 +90,7 @@ export function useRealtime(refresh: () => Promise<void>, openFirst: () => Promi
     const { message } = event;
     const kind = message.channelId ? 'channel' : 'dm';
     const id = message.channelId ?? message.dmId ?? '';
+    workspace.bumpConversation(kind, id);
     if (chat.receive(message)) workspace.markRead(kind, id);
     else workspace.addUnread(kind, id);
     notify(message);

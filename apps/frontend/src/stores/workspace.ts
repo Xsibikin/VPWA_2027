@@ -1,7 +1,16 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import * as api from '@/services/api';
-import type { Channel, ChannelInvite, ChannelType, Dm, MessageRef, User, Workspace } from '@/types';
+import type {
+  Channel,
+  ChannelInvite,
+  ChannelType,
+  Dm,
+  MessageRef,
+  User,
+  UserState,
+  Workspace,
+} from '@/types';
 
 export const useWorkspaceStore = defineStore('workspace', () => {
   const workspace = ref<Workspace | null>(null);
@@ -84,10 +93,36 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     invites.value = invites.value.filter((invite) => invite.id !== inviteId);
   }
 
-  // Keeps the copy of a user in the directory in step with their profile.
+  // Keeps the copy of a user in the directory and DM list in step with their profile.
   function syncMember(user: User) {
     const index = members.value.findIndex((member) => member.id === user.id);
     if (index >= 0) members.value[index] = user;
+    for (const dm of dms.value) {
+      if (dm.user.id === user.id) dm.user = user;
+    }
+  }
+
+  // Updates a user's presence dot live across the member directory and DM list (use case 9).
+  function updateMemberState(userId: string, state: UserState) {
+    const member = members.value.find((item) => item.id === userId);
+    if (member) member.state = state;
+    for (const dm of dms.value) {
+      if (dm.user.id === userId) dm.user.state = state;
+    }
+  }
+
+  // Moves a conversation with a new message to the top of its sidebar list.
+  function bumpConversation(kind: 'channel' | 'dm', id: string) {
+    if (kind === 'dm') {
+      const index = dms.value.findIndex((item) => item.id === id);
+      if (index > 0) {
+        const [moved] = dms.value.splice(index, 1);
+        if (moved) dms.value.unshift(moved);
+      }
+      return;
+    }
+    const channel = channels.value.find((item) => item.id === id);
+    if (channel) channel.lastActivity = new Date().toISOString();
   }
 
   function find(kind: 'channel' | 'dm', id: string) {
@@ -159,6 +194,8 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     acceptInvite,
     declineInvite,
     syncMember,
+    updateMemberState,
+    bumpConversation,
     addInvite,
     removeFromList,
     markRead,

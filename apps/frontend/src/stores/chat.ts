@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import * as api from '@/services/api';
-import type { Message, User } from '@/types';
+import type { Message, User, UserState } from '@/types';
 
 type Kind = 'channel' | 'dm';
 
@@ -153,6 +153,11 @@ export const useChatStore = defineStore('chat', () => {
     if (index >= 0) members.value[index] = user;
   }
 
+  function updateMemberState(userId: string, state: UserState) {
+    const member = members.value.find((item) => item.id === userId);
+    if (member) member.state = state;
+  }
+
   // The actions behind /invite, /revoke and /kick; they act on the open channel.
   function invite(nick: string) {
     return api.inviteUser(activeId.value, nick);
@@ -233,6 +238,7 @@ export const useChatStore = defineStore('chat', () => {
     sendDraft,
     clearTyping,
     syncMember,
+    updateMemberState,
     invite,
     revoke,
     kick,
