@@ -41,11 +41,17 @@ users, use a normal and a private browser window.
 
 ## PWA production build
 
-Build the installable PWA (`apps/frontend/dist/pwa`):
+Build the installable PWA (`apps/frontend/dist/pwa`). The service worker part has its own
+dependencies, install them once before the first build:
 
 ```sh
-API_URL=http://localhost:3333 pnpm build:pwa
+pnpm --dir apps/frontend/src-pwa install
+pnpm build:pwa
 ```
+
+Without `API_URL` the client calls port 3333 on the same host the page was opened from, so the build
+also works from a phone in the same network (`http://<pc-ip>:4173`). Set `API_URL` only when the API
+runs on a different host; a value such as `http://localhost:3333` only works on the PC itself.
 
 For production backend deployments (`NODE_ENV=production`), set `CORS_ORIGIN` in `apps/backend/.env` to a comma-separated list of allowed client origins (defaults to `http://localhost:9000,http://127.0.0.1:9000,http://localhost:4173`).
 

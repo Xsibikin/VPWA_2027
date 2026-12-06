@@ -36,6 +36,10 @@ export type UserEvents = {
   dmTyping: { dmId: number; userId: number; draft: string }
   // live presence update (Online / DND / Offline, use case 9)
   userState: { userId: number; state: 'Online' | 'DND' | 'Offline' }
+  // the reactions of a message changed (app/services/message_service.ts)
+  messageUpdated: MessagePayload
+  // a new reply in a thread, with the parent and its new reply count
+  threadReply: { parent: MessagePayload; reply: MessagePayload }
 }
 
 const fail = (message: string, status = 403) => new Exception(message, { status })

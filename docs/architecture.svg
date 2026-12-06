@@ -66,7 +66,7 @@
     <text x="28" y="114" font-size="11" fill="#475569">• ProfileController (status, notif)</text>
     <text x="28" y="132" font-size="11" fill="#475569">• ChannelsController (CRUD, /kick…)</text>
     <text x="28" y="150" font-size="11" fill="#475569">• DirectChatsController (DM)</text>
-    <text x="28" y="168" font-size="11" fill="#475569">• InvitesController · UsersController</text>
+    <text x="28" y="168" font-size="11" fill="#475569">• Messages · Invites · Users</text>
 
     <!-- Services & Repositories -->
     <rect x="234" y="56" width="200" height="135" rx="8" fill="#fefce8" stroke="#fde047"/>
@@ -74,16 +74,17 @@
     <text x="246" y="96" font-size="11" fill="#713f12">• channel_service.ts</text>
     <text x="246" y="114" font-size="11" fill="#713f12">  (pravidlá, ban, 30-dní, notify)</text>
     <text x="246" y="132" font-size="11" fill="#713f12">• direct_chat_service.ts</text>
-    <text x="246" y="150" font-size="11" fill="#713f12">• message_repository.ts</text>
+    <text x="246" y="150" font-size="11" fill="#713f12">• message_service + repository</text>
     <text x="246" y="168" font-size="11" fill="#713f12">• VineJS validators &amp; payloads</text>
 
     <!-- Socket Channels -->
     <rect x="16" y="206" width="418" height="148" rx="8" fill="#ecfdf5" stroke="#6ee7b7"/>
     <text x="28" y="226" font-size="12.5" font-weight="700" fill="#065f46">WebSocket Kanály (@rlanz/socket)</text>
-    <text x="28" y="248" font-size="11.5" fill="#047857"><tspan font-weight="700">users/:id</tspan> (UserChannel) — osobný kanál: channelMessage, channelTyping,</text>
-    <text x="44" y="264" font-size="11" fill="#047857">directMessage, dmTyping, invited, removed, userState (preskakuje Offline)</text>
-    <text x="28" y="288" font-size="11.5" fill="#047857"><tspan font-weight="700">channels/:id</tspan> (MessageChannel) — RPC: loadMessages, addMessage, typing</text>
-    <text x="28" y="310" font-size="11.5" fill="#047857"><tspan font-weight="700">dms/:id</tspan> (DirectChatChannel) — RPC: loadMessages, addMessage, typing</text>
+    <text x="28" y="246" font-size="11.5" fill="#047857"><tspan font-weight="700">users/:id</tspan> (UserChannel) — osobný kanál: channelMessage, channelTyping,</text>
+    <text x="44" y="260" font-size="11" fill="#047857">directMessage, dmTyping, invited, removed, userState, messageUpdated,</text>
+    <text x="44" y="274" font-size="11" fill="#047857">threadReply (preskakuje Offline)</text>
+    <text x="28" y="294" font-size="11.5" fill="#047857"><tspan font-weight="700">channels/:id</tspan> (MessageChannel) — RPC: loadMessages, addMessage, typing</text>
+    <text x="28" y="314" font-size="11.5" fill="#047857"><tspan font-weight="700">dms/:id</tspan> (DirectChatChannel) — RPC: loadMessages, addMessage, typing</text>
     <text x="28" y="336" font-size="10.5" fill="#065f46">Middleware: Session + Adonis Auth pri HTTP upgrade + kontrola členstva</text>
   </g>
 

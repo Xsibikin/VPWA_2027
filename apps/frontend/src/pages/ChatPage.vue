@@ -491,7 +491,7 @@ onMounted(async () => {
               $q.dialog({
                 title: 'Welcome to Gather',
                 message:
-                  'Choose a channel or teammate, send a message, add a reaction, or open a thread. Everything here runs on a friendly mock API.',
+                  'Choose a channel or teammate, send a message, add a reaction, or open a thread. Type / in the message box to see the commands.',
               })
             "
           />

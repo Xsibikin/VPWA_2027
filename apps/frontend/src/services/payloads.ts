@@ -1,4 +1,4 @@
-import type { Channel, ChannelInvite, Dm, Message, User } from '@/types';
+import type { Channel, ChannelInvite, Dm, Message, MessageRef, User } from '@/types';
 
 // JSON shapes sent by the AdonisJS server (apps/backend/app/transformers/payloads.ts) and their
 // conversion to the client types. The server uses numeric ids; the client keeps ids as strings.
@@ -28,10 +28,20 @@ export interface MessagePayload {
   id: number;
   channelId: number | null;
   directChatId: number | null;
+  // the message that started the thread of this reply (null for a normal message)
+  parentId: number | null;
   senderId: number;
   content: string;
   createdAt: string;
   mentions: number[];
+  reactions: { emoji: string; userIds: number[] }[];
+  replyCount: number;
+}
+// A message shown outside its conversation (saved messages, the thread list).
+export interface MessageRefPayload {
+  message: MessagePayload;
+  kind: MessageRef['kind'];
+  conversationId: number;
 }
 // A direct message as the signed-in user sees it: `user` is the other person.
 export interface DmPayload {
@@ -68,13 +78,20 @@ export const toMessage = (message: MessagePayload): Message => ({
   ...(message.channelId != null
     ? { channelId: String(message.channelId) }
     : { dmId: String(message.directChatId) }),
+  ...(message.parentId != null && { parentId: String(message.parentId) }),
   userId: String(message.senderId),
   text: message.content,
   createdAt: message.createdAt,
   mentions: message.mentions.map(String),
-  reactions: [],
-  replyCount: 0,
+  reactions: message.reactions.map((r) => ({ emoji: r.emoji, userIds: r.userIds.map(String) })),
+  replyCount: message.replyCount,
   edited: false,
+});
+
+export const toMessageRef = (ref: MessageRefPayload): MessageRef => ({
+  message: toMessage(ref.message),
+  kind: ref.kind,
+  conversationId: String(ref.conversationId),
 });
 
 export const toDm = (dm: DmPayload): Dm => ({

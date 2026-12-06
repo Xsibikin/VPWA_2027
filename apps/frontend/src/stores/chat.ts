@@ -90,23 +90,37 @@ export const useChatStore = defineStore('chat', () => {
     const scopeId = activeId.value;
     const parentId = parent.value?.id;
     try {
+      if (thread && parentId) {
+        const result = await api.sendThreadReply(parentId, text);
+        receiveReply(result.parent, result.reply);
+        return;
+      }
       const message =
-        thread && parentId
-          ? await api.sendThreadReply(parentId, text)
-          : kind.value === 'channel'
-            ? await api.sendChannelMessage(scopeId, text)
-            : await api.sendDmMessage(scopeId, text);
-      if (thread) {
-        if (parent.value && parent.value.id === parentId) {
-          replies.value.push(message);
-          parent.value.replyCount++;
-        }
-        const original = messages.value.find((m) => m.id === parentId);
-        if (original && original !== parent.value) original.replyCount++;
-      } else if (activeId.value === scopeId) messages.value.push(message);
+        kind.value === 'channel'
+          ? await api.sendChannelMessage(scopeId, text)
+          : await api.sendDmMessage(scopeId, text);
+      if (activeId.value === scopeId) messages.value.push(message);
     } finally {
       sending.value = false;
     }
+  }
+
+  // A new version of a message (other reactions, another reply count) replaces the old one
+  // wherever it is shown: the history, the open thread and its parent.
+  function update(message: Message) {
+    for (const list of [messages.value, replies.value]) {
+      const index = list.findIndex((m) => m.id === message.id);
+      if (index >= 0) list[index] = message;
+    }
+    if (parent.value?.id === message.id) parent.value = message;
+  }
+
+  // A reply in a thread, own (the answer of send) or pushed by the server. The parent comes with
+  // its reply count from the server, so receiving the same reply twice changes nothing.
+  function receiveReply(updatedParent: Message, reply: Message) {
+    update(updatedParent);
+    if (parent.value?.id === updatedParent.id && !replies.value.some((m) => m.id === reply.id))
+      replies.value.push(reply);
   }
 
   // A message pushed by the server. Returns true when it belongs to the open conversation.
@@ -196,12 +210,7 @@ export const useChatStore = defineStore('chat', () => {
   }
 
   async function react(id: string, emoji: string) {
-    const updated = await api.toggleReaction(id, emoji);
-    for (const list of [messages.value, replies.value]) {
-      const index = list.findIndex((m) => m.id === id);
-      if (index >= 0) list[index] = updated;
-    }
-    if (parent.value?.id === id) parent.value = updated;
+    update(await api.toggleReaction(id, emoji));
   }
 
   function reset() {
@@ -234,6 +243,8 @@ export const useChatStore = defineStore('chat', () => {
     loadMembers,
     send,
     receive,
+    update,
+    receiveReply,
     setTyping,
     sendDraft,
     clearTyping,

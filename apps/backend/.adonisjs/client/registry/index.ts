@@ -134,6 +134,42 @@ const routes = {
     tokens: [[0,"api"],[0,"v1"],[0,"dms"],[1,"id"],[0,"favorite"]],
     types: placeholder as Registry['direct_chats.favorite']['types'],
   },
+  'messages.react': {
+    methods: ["POST"],
+    pattern: '/api/v1/messages/:id/reactions',
+    tokens: [[0,"api"],[0,"v1"],[0,"messages"],[1,"id"],[0,"reactions"]],
+    types: placeholder as Registry['messages.react']['types'],
+  },
+  'messages.replies': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/messages/:id/replies',
+    tokens: [[0,"api"],[0,"v1"],[0,"messages"],[1,"id"],[0,"replies"]],
+    types: placeholder as Registry['messages.replies']['types'],
+  },
+  'messages.reply': {
+    methods: ["POST"],
+    pattern: '/api/v1/messages/:id/replies',
+    tokens: [[0,"api"],[0,"v1"],[0,"messages"],[1,"id"],[0,"replies"]],
+    types: placeholder as Registry['messages.reply']['types'],
+  },
+  'messages.save': {
+    methods: ["POST"],
+    pattern: '/api/v1/messages/:id/save',
+    tokens: [[0,"api"],[0,"v1"],[0,"messages"],[1,"id"],[0,"save"]],
+    types: placeholder as Registry['messages.save']['types'],
+  },
+  'messages.saved': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/saved',
+    tokens: [[0,"api"],[0,"v1"],[0,"saved"]],
+    types: placeholder as Registry['messages.saved']['types'],
+  },
+  'messages.threads': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/threads',
+    tokens: [[0,"api"],[0,"v1"],[0,"threads"]],
+    types: placeholder as Registry['messages.threads']['types'],
+  },
   'invites.index': {
     methods: ["GET","HEAD"],
     pattern: '/api/v1/invites',

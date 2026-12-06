@@ -2,6 +2,7 @@
 
 **Predmet:** Vývoj progresívnych webových aplikácií (VPWA)
 **Technológie:** Vue 3, Quasar v2 (PWA), TypeScript, Pinia, AdonisJS 7, `@rlanz/socket`, PostgreSQL (Lucid ORM)
+**Repozitár:** https://github.com/Xsibikin/VPWA_2027
 
 ---
 
@@ -24,7 +25,7 @@ Cieľom projektu bolo navrhnúť a implementovať progresívnu webovú aplikáci
 | 9 | Používateľské stavy **Online**, **DND**, **Offline**: živá propagácia zmeny stavu všetkým používateľom, blokovanie doručovania správ a „píše…“ na serveri v stave **Offline** a automatické dočítanie zmeškaných správ po návrate do **Online** | Hotové |
 | 10 | Zoznam členov kanála (`/list` a dialóg členov) so živými indikátormi stavu | Hotové |
 | 11 | Indikátor „píše…“ v reálnom čase vrátane živého náhľadu rozpísaného textu (pre kanály aj DM) | Hotové |
-| + | Súkromné správy (Direct Messages), obľúbené konverzácie, svetlý/tmavý režim, PWA inštalácia | Hotové |
+| + | Súkromné správy (Direct Messages), vlákna (threads), emoji reakcie, uložené správy („Saved for later“), obľúbené konverzácie, svetlý/tmavý režim, PWA inštalácia | Hotové |
 
 ---
 
@@ -42,9 +43,10 @@ Databáza beží na PostgreSQL a pozostáva z **12 tabuliek** definovaných v mi
 - **`invites`** — pozvánky do kanálov so stavom `pending | accepted | rejected`.
 - **`vote_kicks` a `vote_kick_voters`** — hlasovanie za vyhodenie člena z verejného kanála (3 hlasy → `channel_users.banned = true`).
 - **`direct_chats` a `direct_chat_members`** — súkromné 1-na-1 konverzácie s príznakmi `favorite` a `last_read_at`.
-- **`messages`** — správy v kanáloch aj súkromných konverzáciách (`bigserial id`, voliteľné `parent_id` pre vlákna, index `(channel_id, id)`).
+- **`messages`** — správy v kanáloch aj súkromných konverzáciách (`bigserial id`, voliteľné `parent_id` pre odpovede vo vlákne, index `(channel_id, id)`).
 - **`message_mentions`** — väzba medzi správou a zmienenými používateľmi (`@nick`).
-- **`reactions` a `saved_messages`** — pripravené tabuľky pre reakcie a uložené správy.
+- **`reactions`** — emoji reakcie používateľov na správy (unikátne `(message_id, user_id, emoji)`).
+- **`saved_messages`** — správy, ktoré si používateľ uložil na neskôr (unikátne `(user_id, message_id)`).
 
 ---
 
@@ -68,7 +70,7 @@ Oproti pôvodnému logickému modelu z 1. fázy boli pri implementácii fyzické
    CHECK ((channel_id IS NULL) <> (direct_chat_id IS NULL));
    ```
    - Správy z kanálov aj súkromných rozhovorov zdieľajú jednu tabuľku `messages` (a rovnaké väzby na zmienky, reakcie a uložené správy).
-   - Databázová podmienka `CHECK` na úrovni SŘBD garantuje, že každá správa patrí **práve jednej** konverzácii — buď kanálu, alebo súkromnému chatu, nikdy obom a nikdy žiadnej.
+   - Databázová podmienka `CHECK` na úrovni SRBD garantuje, že každá správa patrí **práve jednej** konverzácii — buď kanálu, alebo súkromnému chatu, nikdy obom a nikdy žiadnej.
 
 ---
 
@@ -85,7 +87,7 @@ Aplikácia je rozdelená do monorepozitára (`pnpm` workspace) na samostatného 
    - Všetka sieťová komunikácia je izolovaná v `src/services/api.ts` (REST cez `axios`) a `src/services/socket.ts` + `src/services/realtime.ts` (WebSocket cez `@rlanz/socket/client`).
    - Service Worker (Workbox `GenerateSW`) kešuje statické súbory aplikácie a ignoruje trasy `/api` a `/socket`.
 2. **Server (AdonisJS 7):**
-   - **HTTP kontroléry** (`/api/v1/*`) validujú vstupy cez VineJS a delegujú biznis pravidlá na **služby** (`channel_service.ts`, `direct_chat_service.ts`).
+   - **HTTP kontroléry** (`/api/v1/*`) validujú vstupy cez VineJS a delegujú biznis pravidlá na **služby** (`channel_service.ts`, `direct_chat_service.ts`, `message_service.ts` pre reakcie, vlákna a uložené správy).
    - **WebSocket kanály** (`MessageChannel` pre `channels/:id`, `DirectChatChannel` pre `dms/:id`, `UserChannel` pre `users/:id`) spracúvajú načítanie histórie, odosielanie správ a živý náhľad písania cez `MessageRepository`.
 3. **Databáza (PostgreSQL):**
    - Prístup cez Lucid ORM modely, transakcie a indexované dotazy.
@@ -109,6 +111,29 @@ Aplikácia je rozdelená do monorepozitára (`pnpm` workspace) na samostatného 
   1. Používateľ dostáva súkromné správy a pozvánky aj vtedy, keď danú konverzáciu nemá otvorenú.
   2. Server pred každým odoslaním kontroluje stav príjemcu (`state !== 'Offline'`), takže **v stave Offline nedoručí žiadnu správu ani indikátor písania** naprieč `channels/:id`, `dms/:id` aj `users/:id`. Po návrate do **Online** klient automaticky zavolá `refresh()` a dočíta zmeškané správy a počty neprečítaných.
 
+### 5.4 Vlákna, reakcie a uložené správy
+- Odpoveď vo vlákne je bežný riadok v tabuľke `messages` s vyplneným `parent_id` a s rovnakou konverzáciou ako rodičovská správa. Vďaka tomu pre ňu platia rovnaké pravidlá prístupu, zmienky `@nick` aj kaskádové mazanie. Odpovede sa nezobrazujú v histórii kanála a nezvyšujú počet neprečítaných správ, sú dostupné cez `GET /messages/:id/replies`. Vlákno má iba jednu úroveň (odpoveď na odpoveď server odmietne).
+- Správa sa klientovi posiela spolu so zoskupenými reakciami a počtom odpovedí. Repozitár ich načítava hromadne (`preload('reactions')`, `withCount('replies')`), teda tromi dotazmi na celú stránku histórie, nie pre každú správu zvlášť.
+- Zmenu reakcií (`messageUpdated`) a novú odpoveď (`threadReply`, spolu s novým počtom odpovedí rodiča) server doručí cez osobný kanál `users/:id` všetkým členom konverzácie okrem používateľov v stave **Offline**. Klient správu nahradí verziou zo servera, takže opakované doručenie tej istej udalosti nič nepokazí.
+- Server pri každej akcii overí, že používateľ je aktívnym členom kanála alebo účastníkom DM, v ktorom správa je. Zoznamy uložených správ a vlákien vynechávajú správy z konverzácií, z ktorých používateľ odišiel.
+
+### 5.5 Externé knižnice a služby
+
+Základ tvoria povolené rámce: **Quasar** (Vue 3) na klientovi, **AdonisJS 7** na serveri a **PostgreSQL**. K nim sme pridali iba podporné knižnice uvedené nižšie. Oficiálne balíky rámcov (`@adonisjs/*`, VineJS, Pinia, Vue Router, `@quasar/extras`) a vývojové nástroje (TypeScript, ESLint, Prettier, `vue-tsc`) do aplikácie nepridávajú novú funkcionalitu mimo rámca, preto ich neuvádzame samostatne.
+
+| Knižnica / služba | Kde | Na čo ju používame | Prečo práve ona |
+|---|---|---|---|
+| **`@rlanz/socket`** (verzia `0.2.4`) | klient aj server | WebSocket komunikácia v reálnom čase: kanály `users/:id`, `channels/:id`, `dms/:id`, middleware s kontrolou členstva, požiadavky s potvrdením (`sendWithAck`) | AdonisJS 7 nemá oficiálny obojsmerný WebSocket balík (`@adonisjs/transmit` je iba jednosmerné SSE). Knižnicu používa vzorový projekt **Slek Lite** z prednášok, autentifikuje spojenie rovnakou session cookie ako HTTP a umožňuje doručovať udalosti konkrétnemu používateľovi. Verzia je pripnutá presne (`0.2.4`), pretože API pred verziou 1.0 sa môže meniť. |
+| **`axios`** | klient (`src/boot/axios.ts`) | všetky REST volania na `/api/v1` | Quasar ho ponúka ako štandardný boot súbor. Jedna inštancia s `baseURL` a `withCredentials: true` (posielanie session cookie), automatické spracovanie JSON a jednotné chybové hlásenia zo servera. S natívnym `fetch` by sme tieto veci museli písať ručne pri každom volaní. |
+| **Workbox** (`workbox-*`) a **`register-service-worker`** | klient (`src-pwa`) | service worker PWA: prednačítanie (precache) statických súborov, registrácia a životný cyklus service workera | Pridáva ich priamo režim PWA v Quasare (`quasar mode add pwa`). Workbox `GenerateSW` vygeneruje service worker pri builde, takže ho nepíšeme ručne. Trasy `/api` a `/socket` sú z kešovania vylúčené, aby sa správy nikdy nečítali z cache. |
+| **`luxon`** | server | dátumy a časy (`DateTime`) v modeloch, pravidlo 30 dní neaktivity kanála, `last_read_at` pre neprečítané správy | Lucid ORM ho používa ako typ pre stĺpce s časom, takže ide o štandardnú súčasť AdonisJS. Výpočty ako `DateTime.now().minus({ days: 30 })` sú čitateľné a bez chýb s časovými zónami. |
+| **`pg`** | server | ovládač databázy PostgreSQL | Lucid (Knex) ho vyžaduje na pripojenie k PostgreSQL. |
+| **`reflect-metadata`** | server | metadáta pre dekorátory (`@inject`, `@column`, `@onMessage`) | Vyžaduje ho IoC kontajner AdonisJS; je súčasťou štartovacej šablóny. |
+| **`@tuyau/core`**, **`@japa/*`** | server | typovaný register trás (`.adonisjs/client`) a testovací framework | Súčasť oficiálnej štartovacej šablóny AdonisJS 7. Klient ich priamo nepoužíva. |
+| **DiceBear** (HTTP služba, nie npm balík) | klient (`services/payloads.ts`) | avatar používateľa vygenerovaný z jeho prezývky (`nick`) | Aplikácia nepotrebuje nahrávanie ani ukladanie obrázkov: avatar je pre rovnakú prezývku vždy rovnaký a nič sa neukladá do databázy. Nevýhodou je, že bez internetu sa avatary nezobrazia (zvyšok aplikácie funguje). |
+
+Žiadnu knižnicu sme neupravovali, preto k odovzdaniu nepribaľujeme zmenené balíky.
+
 ---
 
 ## 6. Konfigurácia produkčného PWA buildu
@@ -117,9 +142,9 @@ Aplikácia je rozdelená do monorepozitára (`pnpm` workspace) na samostatného 
   - PWA mód je nakonfigurovaný v `src-pwa/manifest.json` (ikony 128–512 px, `display: "standalone"`, farba témy `#34795c`) a `quasar.config.ts` (Workbox `GenerateSW`).
   - Produkčný build:
     ```sh
-    API_URL=http://localhost:3333 pnpm build:pwa
+    pnpm build:pwa
     ```
-  - Ak `API_URL` nie je zadané, klient automaticky použije port `3333` na rovnakom hoste.
+  - Ak `API_URL` nie je zadané, klient automaticky použije port `3333` na rovnakom hoste, z ktorého bola stránka otvorená, takže build funguje aj z mobilu v rovnakej sieti (`http://<ip-pc>:4173`). Hodnotu `API_URL` treba zadať iba vtedy, keď API beží na inom hoste (napr. `http://localhost:3333` by fungovalo iba na samotnom PC).
 - **Server (`apps/backend`):**
   - V `config/cors.ts` a `config/socket.ts` je pre produkčný režim (`NODE_ENV=production`) povolený zoznam povolených originov klienta konfigurovateľný cez premennú prostredia `CORS_ORIGIN` (predvolene `http://localhost:9000,http://127.0.0.1:9000,http://localhost:4173`).
 

@@ -12,7 +12,8 @@ import type { ChannelInvite, Dm, Message, UserState } from '@/types';
 // Events pushed by the AdonisJS server over the websocket (apps/backend/app/channels):
 // all live push events arrive on the user's personal channel ("users/:id"), which allows the
 // server to skip delivery whenever the user is Offline (use case 9): channel messages & typing,
-// direct messages & typing, invitations, channel removal and live user status changes.
+// direct messages & typing, invitations, channel removal, live user status changes, reactions
+// and thread replies.
 export type Kind = 'channel' | 'dm';
 export type RemovalReason = 'left' | 'closed' | 'revoked' | 'banned';
 export type RealtimeEvent =
@@ -21,7 +22,10 @@ export type RealtimeEvent =
   | { type: 'dm'; dm: Dm }
   | { type: 'invited'; invite: ChannelInvite }
   | { type: 'removed'; channelId: string; name: string; reason: RemovalReason }
-  | { type: 'userState'; userId: string; state: UserState };
+  | { type: 'userState'; userId: string; state: UserState }
+  // reactions of a message changed / a new reply in a thread (with the parent's new reply count)
+  | { type: 'messageUpdated'; message: Message }
+  | { type: 'threadReply'; parent: Message; reply: Message };
 
 type Listener = (event: RealtimeEvent) => void;
 type Draft = { userId: number; draft: string };
@@ -77,6 +81,12 @@ export async function connect(userId: string, onEvent: Listener) {
     );
     channel.listen<{ userId: number; state: UserState }>('userState', (data) =>
       emit({ type: 'userState', userId: String(data.userId), state: data.state }),
+    );
+    channel.listen<MessagePayload>('messageUpdated', (message) =>
+      emit({ type: 'messageUpdated', message: toMessage(message) }),
+    );
+    channel.listen<{ parent: MessagePayload; reply: MessagePayload }>('threadReply', (data) =>
+      emit({ type: 'threadReply', parent: toMessage(data.parent), reply: toMessage(data.reply) }),
     );
   });
 }
