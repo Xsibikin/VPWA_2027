@@ -39,6 +39,14 @@ export interface ApiDefinition {
     read: typeof routes['direct_chats.read']
     favorite: typeof routes['direct_chats.favorite']
   }
+  messages: {
+    react: typeof routes['messages.react']
+    replies: typeof routes['messages.replies']
+    reply: typeof routes['messages.reply']
+    save: typeof routes['messages.save']
+    saved: typeof routes['messages.saved']
+    threads: typeof routes['messages.threads']
+  }
   invites: {
     index: typeof routes['invites.index']
     accept: typeof routes['invites.accept']

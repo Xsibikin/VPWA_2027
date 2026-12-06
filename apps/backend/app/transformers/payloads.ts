@@ -33,10 +33,23 @@ export interface MessagePayload {
   id: number
   channelId: number | null
   directChatId: number | null
+  // the message that started the thread this reply belongs to (null for a normal message)
+  parentId: number | null
   senderId: number
   content: string
   createdAt: string
   mentions: number[]
+  // one entry per emoji with the users who used it
+  reactions: { emoji: string; userIds: number[] }[]
+  // number of thread replies
+  replyCount: number
+}
+
+// A message shown outside its conversation: saved messages and the thread list.
+export interface MessageRefPayload {
+  message: MessagePayload
+  kind: 'channel' | 'dm'
+  conversationId: number
 }
 
 // A direct message as one participant sees it: `user` is the other person.
@@ -78,14 +91,32 @@ export const toChannelPayload = (
   ...extra,
 })
 
-// `mentions` must be preloaded on the message.
+// Groups the reaction rows of a message by emoji, keeping the order in which emojis were first used.
+function groupReactions(message: Message) {
+  const groups = new Map<string, number[]>()
+  for (const reaction of [...(message.reactions ?? [])].sort((a, b) => a.id - b.id))
+    groups.set(reaction.emoji, [...(groups.get(reaction.emoji) ?? []), reaction.userId])
+  return [...groups].map(([emoji, userIds]) => ({ emoji, userIds }))
+}
+
+// `mentions` must be preloaded; `reactions` and the reply count (withCount('replies')) are read
+// when loaded (MessageRepository.query loads all three).
 export const toMessagePayload = (message: Message): MessagePayload => ({
   id: Number(message.id),
   // a freshly created model has no value for the column it was not given (undefined, not null)
   channelId: message.channelId ?? null,
   directChatId: message.directChatId ?? null,
+  parentId: message.parentId ? Number(message.parentId) : null,
   senderId: message.senderId,
   content: message.content,
   createdAt: message.createdAt.toISO()!,
   mentions: message.mentions.map((user) => user.id),
+  reactions: groupReactions(message),
+  replyCount: Number(message.$extras.replies_count ?? 0),
+})
+
+export const toMessageRefPayload = (message: Message): MessageRefPayload => ({
+  message: toMessagePayload(message),
+  kind: message.channelId ? 'channel' : 'dm',
+  conversationId: (message.channelId ?? message.directChatId)!,
 })

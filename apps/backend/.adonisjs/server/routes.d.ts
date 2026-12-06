@@ -25,6 +25,12 @@ export type ScannedRoutes = {
     'direct_chats.store': { paramsTuple?: []; params?: {} }
     'direct_chats.read': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'direct_chats.favorite': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'messages.react': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'messages.replies': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'messages.reply': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'messages.save': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'messages.saved': { paramsTuple?: []; params?: {} }
+    'messages.threads': { paramsTuple?: []; params?: {} }
     'invites.index': { paramsTuple?: []; params?: {} }
     'invites.accept': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'invites.decline': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -35,6 +41,9 @@ export type ScannedRoutes = {
     'channels.index': { paramsTuple?: []; params?: {} }
     'channels.members': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'direct_chats.index': { paramsTuple?: []; params?: {} }
+    'messages.replies': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'messages.saved': { paramsTuple?: []; params?: {} }
+    'messages.threads': { paramsTuple?: []; params?: {} }
     'invites.index': { paramsTuple?: []; params?: {} }
   }
   HEAD: {
@@ -43,6 +52,9 @@ export type ScannedRoutes = {
     'channels.index': { paramsTuple?: []; params?: {} }
     'channels.members': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'direct_chats.index': { paramsTuple?: []; params?: {} }
+    'messages.replies': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'messages.saved': { paramsTuple?: []; params?: {} }
+    'messages.threads': { paramsTuple?: []; params?: {} }
     'invites.index': { paramsTuple?: []; params?: {} }
   }
   POST: {
@@ -60,6 +72,9 @@ export type ScannedRoutes = {
     'direct_chats.store': { paramsTuple?: []; params?: {} }
     'direct_chats.read': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'direct_chats.favorite': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'messages.react': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'messages.reply': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'messages.save': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'invites.accept': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'invites.decline': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }

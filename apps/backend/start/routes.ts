@@ -51,6 +51,13 @@ router
         router.post('dms/:id/read', [controllers.DirectChats, 'read'])
         router.post('dms/:id/favorite', [controllers.DirectChats, 'favorite'])
 
+        router.post('messages/:id/reactions', [controllers.Messages, 'react'])
+        router.get('messages/:id/replies', [controllers.Messages, 'replies'])
+        router.post('messages/:id/replies', [controllers.Messages, 'reply'])
+        router.post('messages/:id/save', [controllers.Messages, 'save'])
+        router.get('saved', [controllers.Messages, 'saved'])
+        router.get('threads', [controllers.Messages, 'threads'])
+
         router.get('invites', [controllers.Invites, 'index'])
         router.post('invites/:id/accept', [controllers.Invites, 'accept'])
         router.post('invites/:id/decline', [controllers.Invites, 'decline'])

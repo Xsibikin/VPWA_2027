@@ -68,6 +68,14 @@ export function useRealtime(refresh: () => Promise<void>, openFirst: () => Promi
       if (auth.user && auth.user.id === event.userId) auth.user.state = event.state;
       return;
     }
+    if (event.type === 'messageUpdated') {
+      chat.update(event.message);
+      return;
+    }
+    if (event.type === 'threadReply') {
+      chat.receiveReply(event.parent, event.reply);
+      return;
+    }
     if (event.type === 'dm') {
       workspace.addDm(event.dm);
       return;

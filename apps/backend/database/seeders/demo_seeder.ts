@@ -3,6 +3,9 @@ import { BaseSeeder } from '@adonisjs/lucid/seeders'
 import Channel from '#models/channel'
 import ChannelUser from '#models/channel_user'
 import Invite from '#models/invite'
+import Message from '#models/message'
+import Reaction from '#models/reaction'
+import SavedMessage from '#models/saved_message'
 import User from '#models/user'
 import MessageRepository from '#repositories/message_repository'
 import { openDirectChat } from '#services/direct_chat_service'
@@ -94,6 +97,38 @@ export default class extends BaseSeeder {
     if (!existing)
       for (const [nick, text] of lines)
         await messages.create({ channelId: general.id }, users[nick], text)
+
+    // a thread, a few reactions and a saved message, so these views are not empty in the demo
+    const find = (text: string) =>
+      Message.query().where('channel_id', general.id).where('content', text).first()
+    const request = await find(lines[3][1])
+    if (request && !(await Message.query().where('parent_id', Number(request.id)).first())) {
+      await messages.create(
+        { channelId: general.id },
+        users.alex,
+        'Sure, I will check it after lunch.',
+        Number(request.id)
+      )
+      await messages.create(
+        { channelId: general.id },
+        users.ethan,
+        'Thanks @alex, mostly the hero section.',
+        Number(request.id)
+      )
+    }
+    const reactions: [string, string, string][] = [
+      [lines[0][1], 'james', '🙌'],
+      [lines[0][1], 'sofia', '🙌'],
+      [lines[0][1], 'noah', '💚'],
+      [lines[2][1], 'olivia', '🚀'],
+      [lines[4][1], 'alex', '👍'],
+    ]
+    for (const [text, nick, emoji] of reactions) {
+      const message = await find(text)
+      if (message)
+        await Reaction.firstOrCreate({ messageId: message.id, userId: users[nick].id, emoji })
+    }
+    if (request) await SavedMessage.firstOrCreate({ userId: users.alex.id, messageId: request.id })
 
     // one direct message, so the "Direct messages" section is not empty in the demo
     const dm = await openDirectChat(users.olivia, users.alex.id)

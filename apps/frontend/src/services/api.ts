@@ -1,17 +1,17 @@
 import { api } from '@/boot/axios';
-import { messages, savedMessages, workspace } from '@/mocks/data';
-import { SESSION_KEY, insertMessage, messageRef, sessionUser } from '@/mocks/db';
 import * as realtime from '@/services/realtime';
 import {
   type ChannelPayload,
   type DmPayload,
   type InvitePayload,
   type MessagePayload,
+  type MessageRefPayload,
   type UserPayload,
   toChannel,
   toDm,
   toInvite,
   toMessage,
+  toMessageRef,
   toUser,
 } from '@/services/payloads';
 import type {
@@ -31,9 +31,9 @@ import type {
 } from '@/types';
 
 // The boundary between the client and the server. Stores call these functions and never talk
-// to the network themselves. Functions above the "mock" line use the AdonisJS API (HTTP for
-// requests, the websocket for messages); the ones below it still run on mock data in the
-// browser (threads, reactions, saved messages).
+// to the network themselves. Everything goes to the AdonisJS API: HTTP for requests, the
+// websocket for the messages of a conversation. Only the workspace name and description
+// (getWorkspace) are a constant of the client.
 
 // The server wraps every response into { data } (providers/api_provider.ts on the server).
 const get = async <T>(url: string) => (await api.get<{ data: T }>(url)).data.data;
@@ -43,11 +43,9 @@ const post = async <T>(url: string, body?: unknown) =>
 // --------------------------------------------------------------- account (use cases 1, 8, 9)
 
 export async function login(email: string, password: string): Promise<User> {
-  localStorage.removeItem(SESSION_KEY);
   return toUser((await post<{ user: UserPayload }>('auth/login', { email, password })).user);
 }
 export async function register(payload: RegisterPayload): Promise<User> {
-  localStorage.removeItem(SESSION_KEY);
   return toUser((await post<{ user: UserPayload }>('auth/signup', payload)).user);
 }
 export async function logout(): Promise<void> {
@@ -60,8 +58,15 @@ export async function me(): Promise<User> {
 export async function updateSettings(settings: Partial<UserSettings>): Promise<User> {
   return toUser((await api.patch<{ data: UserPayload }>('account/settings', settings)).data.data);
 }
+// The app has one workspace; its name and description are not stored on the server.
+const workspace: Workspace = {
+  id: 'gather',
+  name: 'Studio North',
+  initials: 'N',
+  description: 'Good people. Great ideas.',
+};
 export async function getWorkspace(): Promise<Workspace> {
-  return Promise.resolve(structuredClone(workspace));
+  return Promise.resolve({ ...workspace });
 }
 export async function listUsers(): Promise<User[]> {
   return (await get<UserPayload[]>('users')).map(toUser);
@@ -168,86 +173,33 @@ export async function toggleFavorite(kind: Kind, conversationId: string) {
   return (await post<{ favorite: boolean }>(`${prefix(kind)}/${conversationId}/favorite`)).favorite;
 }
 
-// =============================================================== mock (not on the server yet)
-// Threads, reactions and saved messages still use the phase-1 mock data.
-// Without a mock session the lists are empty and the actions explain that they are not ready.
+// --------------------------------------------------------------- reactions, threads, saved messages
 
-const NOT_READY = 'This feature is not connected to the server yet.';
-const mock = <T>(work: () => T): Promise<T> =>
-  new Promise((resolve, reject) => {
-    setTimeout(() => {
-      try {
-        resolve(structuredClone(work()));
-      } catch (error) {
-        reject(error instanceof Error ? error : new Error(String(error)));
-      }
-    }, 200);
-  });
-function mockUser() {
-  const user = sessionUser();
-  if (!user) throw new Error(NOT_READY);
-  return user;
-}
-function toggleIn(lists: Record<string, string[]>, userId: string, id: string) {
-  const list = (lists[userId] ??= []);
-  const index = list.indexOf(id);
-  if (index >= 0) list.splice(index, 1);
-  else list.push(id);
-  return index < 0;
-}
+// Adds the emoji of the signed-in user to the message, or removes it. Returns the updated message.
 export async function toggleReaction(messageId: string, emoji: string): Promise<Message> {
-  return mock(() => {
-    const id = mockUser().id;
-    const message = messages.find((m) => m.id === messageId);
-    if (!message) throw new Error(NOT_READY);
-    const reaction = message.reactions.find((r) => r.emoji === emoji);
-    if (!reaction) message.reactions.push({ emoji, userIds: [id] });
-    else if (reaction.userIds.includes(id))
-      reaction.userIds = reaction.userIds.filter((userId) => userId !== id);
-    else reaction.userIds.push(id);
-    message.reactions = message.reactions.filter((r) => r.userIds.length);
-    return message;
-  });
+  return toMessage(await post<MessagePayload>(`messages/${messageId}/reactions`, { emoji }));
 }
 export async function listThreadReplies(parentMessageId: string): Promise<Message[]> {
-  return mock(() => messages.filter((m) => m.parentId === parentMessageId));
+  return (await get<MessagePayload[]>(`messages/${parentMessageId}/replies`)).map(toMessage);
 }
-export async function sendThreadReply(parentMessageId: string, text: string): Promise<Message> {
-  return mock(() => {
-    const parent = messages.find((m) => m.id === parentMessageId);
-    if (!parent) throw new Error(NOT_READY);
-    const reply = insertMessage(mockUser().id, text, {
-      parentId: parentMessageId,
-      ...(parent.channelId ? { channelId: parent.channelId } : { dmId: parent.dmId! }),
-    });
-    parent.replyCount++;
-    return reply;
-  });
+// Returns the reply and the parent with its new reply count.
+export async function sendThreadReply(
+  parentMessageId: string,
+  text: string,
+): Promise<{ parent: Message; reply: Message }> {
+  const result = await post<{ parent: MessagePayload; reply: MessagePayload }>(
+    `messages/${parentMessageId}/replies`,
+    { content: text },
+  );
+  return { parent: toMessage(result.parent), reply: toMessage(result.reply) };
 }
 export async function toggleSaved(messageId: string): Promise<boolean> {
-  return mock(() => toggleIn(savedMessages, mockUser().id, messageId));
+  return (await post<{ saved: boolean }>(`messages/${messageId}/save`)).saved;
 }
 export async function listSaved(): Promise<MessageRef[]> {
-  return mock(() => {
-    const me = sessionUser();
-    if (!me) return [];
-    return [...(savedMessages[me.id] ?? [])].reverse().flatMap((id) => {
-      const message = messages.find((m) => m.id === id);
-      const ref = message && messageRef(message, me.id);
-      return ref ? [ref] : [];
-    });
-  });
+  return (await get<MessageRefPayload[]>('saved')).map(toMessageRef);
 }
+// Threads the user started or replied in, the most recently active first.
 export async function listThreads(): Promise<MessageRef[]> {
-  return mock(() => {
-    const me = sessionUser();
-    if (!me) return [];
-    return messages
-      .filter((m) => !m.parentId && m.replyCount > 0)
-      .flatMap((m) => {
-        const ref = messageRef(m, me.id);
-        return ref ? [ref] : [];
-      })
-      .sort((a, b) => b.message.createdAt.localeCompare(a.message.createdAt));
-  });
+  return (await get<MessageRefPayload[]>('threads')).map(toMessageRef);
 }

@@ -1,5 +1,8 @@
 # Gather — Slack-style demo workspace
 
+> **Phase 1 document** (the clickable prototype without a server). The documentation of the
+> finished application is in [DOKUMENTACIA.md](DOKUMENTACIA.md).
+
 A UI-only Vue 3 / Quasar v2 application using Composition API, script setup,
 TypeScript, Vite, Pinia, and Vue Router. The workspace is called **Studio North**.
 
